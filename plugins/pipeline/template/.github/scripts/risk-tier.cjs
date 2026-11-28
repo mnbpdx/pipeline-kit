@@ -1,7 +1,7 @@
 // Risk tier for .github/workflows/risk.yml: classify a PR's changed files as
 // risk:low / risk:high from the globs in .pipeline.yml, label the PR, and fail if
 // the label is below the computed tier. Tiers only escalate; a human can raise a
-// label, never quietly lower one. /ship merges green risk:low PRs after the soak.
+// label, never quietly lower one. soak-merge.yml merges green risk:low PRs after the soak.
 // Tests: node --test .github/scripts/risk-tier.test.cjs
 // CLI:   node .github/scripts/risk-tier.cjs [base-ref]  (tier of HEAD vs origin/<default_branch>)
 
@@ -70,7 +70,7 @@ async function ensureLabel(github, owner, repo, name, spec) {
 }
 
 const LABELS = {
-  low: { color: '0e8a16', description: 'Merged by /ship after the soak' },
+  low: { color: '0e8a16', description: 'Merged automatically after the soak' },
   high: { color: 'b60205', description: 'Needs a human to merge' },
 };
 

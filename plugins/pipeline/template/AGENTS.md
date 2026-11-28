@@ -1,55 +1,35 @@
-> Keep additions to this file concise. Settings live in `.pipeline.yml`.
+> Rules only; keep additions short. Settings live in `.pipeline.yml`. Label meanings live in `.github/labels.yml`.
 
-# Workflow
+## Flow
 
-Pipeline: `unplanned -> planned -> PR open -> merged -> released`. Skills come from the `pipeline` plugin (`/pipeline:backlog`, `implement`, `ship`, `test`, `release`).
+issue -> `planned` -> PR into `__DEFAULT_BRANCH__` -> soak -> merge -> release PR into `__RELEASE_BRANCH__`.
+Asked "what's next" or "plan #N": pick the clearest open issue and write a plan comment (scope, files, tests, docs), then label it `planned`. Unclear: ask 1-3 questions and label it `human`. Asked "build what's ready" or "do #N": build one `planned` issue.
 
-## Branches
+## Branches and PRs
 
-- `__RELEASE_BRANCH__`: production. `__DEFAULT_BRANCH__`: integration and the GitHub default branch. Never push to either directly.
-- Work happens on a feature branch (cloud sessions use their `claude/*` branch in place). PRs always use `--base __DEFAULT_BRANCH__`.
-- Bring `__DEFAULT_BRANCH__` into a feature branch with `git merge origin/__DEFAULT_BRANCH__`. Never rebase and force-push.
-
-## Rules
-
-- CI (the `verify` commands in `.pipeline.yml`) must be green before merge. It is a soft gate, so `/ship`, `/test` and `/release` check it themselves.
-- Track work in GitHub issues; keep issue text short. Write PR and issue refs in chat as markdown links.
-- `Closes #N` in the PR body. Never put `Closes` for the kill-switch issue in a PR.
-- Update docs in the same PR when behavior changes.
-- Cloud sessions can block GitHub GraphQL: use `gh api` REST or the GitHub MCP tools instead of `gh pr` / `gh issue`.
+- Never push to `__DEFAULT_BRANCH__` or `__RELEASE_BRANCH__`. Work on a feature branch (cloud sessions: their `claude/*` branch, in place). PRs use base `__DEFAULT_BRANCH__`.
+- Bring the base in with `git merge origin/__DEFAULT_BRANCH__`. Never rebase or force-push.
+- Claim an issue by labeling it `in-progress` first. A claim with no open PR and no activity for 24h is dead; remove it.
+- Before opening a PR: run the `verify` commands, run `/code-review` (say "skipped, tiny diff" if under ~15 lines), fill `.github/pull_request_template.md` (including `Closes #N`).
+- UI changes: attach screenshots of the preview as `[label](url)` links in a PR comment, then re-read the comment to check no link is wrapped in backticks.
+- Then let the PR keep itself green: subscribe to its activity (cloud auto-fix) and fix failing checks and review comments.
+- Cloud sessions may block GitHub GraphQL: use `gh api` REST or the GitHub MCP tools.
 
 ## Labels
 
-| Label | Meaning |
-|---|---|
-| `planned` | Ready to build. |
-| `in-progress` | Claimed by an agent. `/implement` adds it first; `/ship` frees claims with no PR after 24h. |
-| `human` | Waiting on a person. Question in the latest comment, to-dos as a checklist in the body. Only an explicit word from the owner removes it, never an agent's judgment. |
-| `blocked` | Put each blocker on its own `Blocked by #N` line at the top of the body. `unblock-issues.yml` removes it when all are closed. |
-| `epic`, `icebox` | Parent trackers and opted-out work. |
-| `mobile`, `review-before-merge` | Never auto-merged. |
+- **Skip** issues labeled `icebox`, `epic`, `human`, `in-progress` (and `planned` when planning).
+- `human`: waiting on the owner. Question in the latest comment, to-dos as a checklist in the body. Only the owner's explicit word removes it.
+- **Bugs need a repro or a certain cause.** Otherwise label `icebox` and say what was tried.
 
-**Skip labels.** Agents skip issues labeled `icebox`, `epic`, `blocked`, `human` or `in-progress` (and `/backlog` also skips `planned`).
+## Risk and merging
 
-**Bugs need a repro or a sure fix.** Fix a bug only after reproducing it, or when the cause is certain from the code (say why in the PR). Otherwise label it `icebox` and comment what was tried.
+- `risk.yml` labels every PR `risk:low` or `risk:high` from `.pipeline.yml`. It only escalates; CI, agent config, this file and `.pipeline.yml` are always high.
+- `soak-merge.yml` merges a PR on its own only if it is `risk:low`, not a draft, not `mobile`, `human` or `review-before-merge`, all checks are green, and it has soaked `soak_hours`. A push or undraft restarts the clock; draft = hold, close = cancel.
+- `risk:high` waits for the owner. Agents never merge it.
+- Tuning: "should have checked with me" adds a glob to `risk.high`; "didn't need to ask" adds a `risk.low` carve-out. Both edit `.pipeline.yml`.
+- **Kill switch:** any open issue or PR labeled `autonomy-paused` stops every autonomous action. `bin/autonomy-paused` prints `running` or `paused`; anything but `running` means paused. First step of any scheduled run. Keep issue `kill_switch_issue` open and never put `Closes` for it in a PR.
+- Workflows, `.pipeline.yml` and this file change only with the owner's explicit OK.
 
-## High-trust files
+## Releases
 
-`.github/workflows/release.yml` (has write access to tags and releases), other workflows, `.pipeline.yml` and this file change only with the owner's explicit OK.
-
-## Risk tiers and auto-merge
-
-`risk.yml` labels every PR `risk:low` or `risk:high` from `.pipeline.yml` (`risk.*` globs and size limits; `.github/**`, `.claude/**`, `.pipeline.yml` and this file are always high). It only escalates and fails if the label is lowered.
-
-`/ship` merges a PR on its own only when it is `risk:low`, not a draft, not `mobile`, `human` or `review-before-merge`, every check is green, and it has soaked `soak_hours`. A new push or an undraft restarts the clock; converting to a draft holds it, closing cancels. `risk:high` PRs get one `<!-- decision-card -->` comment and wait for a person. Agents never merge `risk:high`.
-
-**Tuning:** "should have checked with me" -> add the narrowest glob to `risk.high`. "Didn't need to ask" -> add a `risk.low` carve-out. Both are changes to `.pipeline.yml`, which is itself `risk:high`.
-
-**Kill switch.** Any open issue or PR labeled `autonomy-paused` pauses every autonomous action. `bin/autonomy-paused` prints `running` or `paused`; treat anything but `running` as paused. The issue number is `kill_switch_issue` in `.pipeline.yml`; keep it open.
-
-## Before opening a PR
-
-1. Run the `verify` commands from `.pipeline.yml`; paste the tail into Testing.
-2. Run `/code-review` in fresh context; fix confirmed findings and list what was fixed or skipped.
-3. Run `node .github/scripts/risk-tier.cjs` to see the tier. Fill Risk and How to revert. Use `.github/pull_request_template.md` with `--body-file`.
-4. If the diff matches `ui_globs` and `preview` is not `none`: screenshot each affected screen from the PR's preview, post the images as `[label](url)` links in a PR comment (not the description), then re-read the raw comment to check no link got wrapped in backticks. If impossible, open a draft, say why, and label it `human`.
+Only when the owner asks. Bump `release.version_file`, write plain-English notes (New / Improved / Fixed) to `release.notes_file`, merge that PR, then open `__DEFAULT_BRANCH__` -> `__RELEASE_BRANCH__` and merge it when CI is green. `release.yml` creates the tag and GitHub release.
