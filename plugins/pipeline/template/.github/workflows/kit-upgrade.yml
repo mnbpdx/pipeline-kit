@@ -1,0 +1,68 @@
+name: Kit upgrade
+
+# Weekly: when pipeline-kit tags a newer release than PIPELINE_VERSION, open a PR that applies its new
+# core blocks (AGENTS.md, docs/project-instructions.md, docs/autopilot-prompt.md if present) and never
+# touches your project sections. Other template files (workflows, scripts) can need judgment, so they are
+# listed in the PR body for `/pipeline:init --upgrade`, and PIPELINE_VERSION only moves when none changed.
+# AGENTS.md is risk:high, so the owner merges. A PR opened with the default token doesn't start CI; to get
+# checks on it, add a personal access token as secret PIPELINE_BOT_TOKEN. Needs "Allow GitHub Actions to
+# create and approve pull requests" in Settings -> Actions.
+on:
+  schedule:
+    - cron: '23 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+
+env:
+  KIT_REPO: mnbpdx/pipeline-kit
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: __DEFAULT_BRANCH__
+      - name: Open the upgrade PR
+        env:
+          GH_TOKEN: ${{ secrets.PIPELINE_BOT_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          [ "$(bin/autonomy-paused || true)" = running ] || { echo "paused"; exit 0; }
+          cur="$(tr -d '[:space:]' < PIPELINE_VERSION)"
+          tag="$(gh api "repos/$KIT_REPO/releases/latest" --jq .tag_name)"; new="${tag#v}"
+          if [ "$cur" = "$new" ] || [ "$(printf '%s\n%s\n' "$cur" "$new" | sort -V | tail -1)" != "$new" ]; then
+            echo "up to date ($cur)"; exit 0
+          fi
+          branch="kit-upgrade/$new"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then echo "$branch already open"; exit 0; fi
+          git clone --quiet --branch "$tag" "https://github.com/$KIT_REPO" "$RUNNER_TEMP/kit"
+          kit="$RUNNER_TEMP/kit/plugins/pipeline"
+          git checkout -b "$branch"
+          node "$kit/scripts/core-block.cjs" apply . "$kit/template" | tee "$RUNNER_TEMP/core.txt"
+          others="$(git -C "$RUNNER_TEMP/kit" diff --name-only "v$cur" "$tag" -- plugins/pipeline/template plugins/pipeline/modules 2>/dev/null \
+            | grep -Ev 'template/(AGENTS.md|docs/project-instructions.md|PIPELINE_VERSION)$|autopilot-prompt.md$' || true)"
+          [ -n "$others" ] || echo "$new" > PIPELINE_VERSION
+          git add -A
+          git diff --cached --quiet && { echo "core blocks already current"; exit 0; }
+          {
+            echo "Applies pipeline-kit $tag core blocks. Project sections are untouched."
+            echo
+            echo '```'; cat "$RUNNER_TEMP/core.txt"; echo '```'
+            echo
+            if [ -n "$others" ]; then
+              echo "These template files also changed since v$cur. Run \`/pipeline:init --upgrade\` to review them; \`PIPELINE_VERSION\` stays at $cur until then."
+              echo; echo "$others" | sed 's/^/- /'
+            else
+              echo "No other template files changed, so \`PIPELINE_VERSION\` moves to $new."
+            fi
+            echo; echo "If \`docs/project-instructions.md\` changed, re-paste it into the Claude Project settings after merging."
+            echo "Release notes: https://github.com/$KIT_REPO/releases/tag/$tag"
+          } > "$RUNNER_TEMP/body.md"
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Upgrade pipeline-kit core to $new"
+          git push -q origin "$branch"
+          gh pr create --base "__DEFAULT_BRANCH__" --head "$branch" --title "Upgrade pipeline-kit to $new" --body-file "$RUNNER_TEMP/body.md"

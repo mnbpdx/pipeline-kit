@@ -7,7 +7,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const FILES = ['AGENTS.md', 'docs/project-instructions.md'];
+// Optional files come from a module and are skipped when the repo doesn't have them.
+const FILES = [{ f: 'AGENTS.md' }, { f: 'docs/project-instructions.md' }, { f: 'docs/autopilot-prompt.md', optional: true, tpl: ['modules', 'autopilot'] }];
 const BEGIN = /<!-- pipeline-kit:core begin ([\w.]+) -->/;
 const END = '<!-- pipeline-kit:core end -->';
 
@@ -33,9 +34,12 @@ function run(mode, repo, tpl) {
   const cfgPath = path.join(repo, '.pipeline.yml');
   const cfg = fs.existsSync(cfgPath) ? fs.readFileSync(cfgPath, 'utf8') : '';
   const results = [];
-  for (const f of FILES) {
-    const want = extract(fill(fs.readFileSync(path.join(tpl, f), 'utf8'), cfg));
+  for (const { f, optional, tpl: sub } of FILES) {
     const file = path.join(repo, f);
+    if (optional && !fs.existsSync(file)) continue;
+    const src = sub ? path.join(tpl, '..', ...sub, f) : path.join(tpl, f);
+    if (!fs.existsSync(src)) { results.push({ file: f, status: 'no-template' }); continue; }
+    const want = extract(fill(fs.readFileSync(src, 'utf8'), cfg));
     if (!fs.existsSync(file)) { results.push({ file: f, status: 'missing' }); continue; }
     const text = fs.readFileSync(file, 'utf8');
     const have = extract(text);

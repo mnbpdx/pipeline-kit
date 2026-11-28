@@ -43,3 +43,17 @@ test('missing markers are reported, not rewritten', () => {
   assert.deepStrictEqual(res.map((x) => x.status), ['no-markers', 'no-markers']);
   assert.strictEqual(fs.readFileSync(path.join(r, 'AGENTS.md'), 'utf8'), 'no markers');
 });
+
+test('optional autopilot prompt is checked only when the repo has it', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-'));
+  const t = path.join(base, 'template');
+  for (const [f, x] of Object.entries({ 'AGENTS.md': blk('2.0.0', 't'), 'docs/project-instructions.md': blk('2.0.0', 'pi t') })) { fs.mkdirSync(path.dirname(path.join(t, f)), { recursive: true }); fs.writeFileSync(path.join(t, f), x); }
+  const mod = path.join(base, 'modules', 'autopilot', 'docs');
+  fs.mkdirSync(mod, { recursive: true }); fs.writeFileSync(path.join(mod, 'autopilot-prompt.md'), blk('2.0.0', 'auto'));
+  const none = repo('2.0.0', 't', 'P');
+  assert.strictEqual(run('check', none, t).length, 2);
+  fs.writeFileSync(path.join(none, 'docs/autopilot-prompt.md'), 'x\n' + blk('1.0.0', 'old') + '\nmine');
+  const res = run('apply', none, t);
+  assert.strictEqual(res[2].status, 'outdated');
+  assert.strictEqual(fs.readFileSync(path.join(none, 'docs/autopilot-prompt.md'), 'utf8'), 'x\n' + blk('2.0.0', 'auto') + '\nmine');
+});

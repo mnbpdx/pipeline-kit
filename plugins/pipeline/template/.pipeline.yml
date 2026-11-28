@@ -43,6 +43,14 @@ release:
   notes_file: RELEASE_NOTES.md # markdown for the GitHub release
   # notes_command: node scripts/release-notes.mjs   # optional: prints the notes to stdout; wins over notes_file
 
+# Settings that live outside git (Claude cloud environment, scheduled task). Documented here so
+# `init --check` can list and verify them; secret NAMES only, never values. All keys optional.
+# external:
+#   cloud_setup_script: .pipeline/cloud-setup.sh   # in the repo; the environment's setup script just runs it
+#   cloud_network: [api.example.com]               # hosts the cloud environment must allow
+#   cloud_secrets: [EXAMPLE_API_KEY]               # environment variable names it must define
+#   schedule: "CRON_TZ=America/Los_Angeles 7 10,14 * * 1-5"   # the autopilot's scheduled task
+
 # Optional auto-release module (`init` copies plugins/pipeline/modules/auto-release when asked).
 # Off until repo variable RELEASE_ENABLED=true; without it the workflow only reports a dry run.
 # Every key is optional. release.version_file is the version it bumps.

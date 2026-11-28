@@ -10,6 +10,7 @@ A small issue -> PR -> soak -> merge -> release pipeline for repos worked in Cla
   - Workflows: `ci` (your verify commands), `risk` (labels PRs `risk:low`/`risk:high`), `soak-merge` (merges green `risk:low` PRs after the soak), `release` (tag and GitHub release, since cloud tokens can't).
   - `.pipeline.yml` (the one config), `labels.yml`, PR and issue templates, `bin/autonomy-paused` (kill switch), `docs/project-instructions.md`.
 - **`plugins/pipeline/modules/auto-release/`**, optional, copied only when asked: scheduled gates, then (only with repo variable `RELEASE_ENABLED=true`) migrations, a version-bump PR, release-branch promotion, smoke test with rollback, tag and release, plus an optional webhook announcement. Configured by `auto_release` in `.pipeline.yml`.
+- **`plugins/pipeline/modules/autopilot/`**, optional: a scheduled-run prompt (core block + your job list). `kit-upgrade.yml` (template) opens the upgrade PR when the kit tags a release.
 - Planning, building, reviewing and fixing CI are plain prompts following `AGENTS.md`, using the built-in `/code-review` and cloud auto-fix. No skills.
 
 ## Start
