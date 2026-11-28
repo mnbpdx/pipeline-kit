@@ -122,3 +122,8 @@ test('settings: kit defaults, then .pipeline.yml values', () => {
   const s = settings(withDefaults({ project: 'acme', release_branch: 'main', release: { version_file: 'VERSION' }, auto_release: { day: '', hour: 9, timezone: PT, bump_files: [], migrations_path: 'db/' } }));
   assert.deepEqual([s.day, s.hour, s.timezone, s.versionFile, s.migrationsPath, s.bumpFiles], ['', 9, PT, 'VERSION', 'db/', []]);
 });
+
+test('settings rejects a weekday or zone it cannot use, instead of silently never releasing', () => {
+  assert.throws(() => settings(withDefaults({ auto_release: { day: 'Monday' } })), /auto_release.day/);
+  assert.throws(() => settings(withDefaults({ auto_release: { timezone: 'Mars/Base' } })));
+});

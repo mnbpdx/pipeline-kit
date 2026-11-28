@@ -17,10 +17,14 @@ const { load } = require('./pipeline-config.cjs');
 const ISSUE_TITLE = 'Auto-release status';
 const REASON_MARKER = /<!-- reasons:(\w+) -->/;
 
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
 // Settings come from .pipeline.yml; every key is optional. A project that leaves them out gets:
 // weekly on Mondays at 10:00 UTC, no migrations, no smoke test, version_file bumped, commit-subject notes.
 function settings(cfg = load()) {
   const a = cfg.auto_release || {};
+  if (a.day && !WEEKDAYS.includes(a.day)) throw new Error(`auto_release.day must be one of ${WEEKDAYS.join(', ')} (or empty): got "${a.day}"`);
+  if (a.timezone) new Intl.DateTimeFormat('en-US', { timeZone: a.timezone }); // throws on an unknown zone
   const list = (v) => [].concat(v || []).filter(Boolean);
   return {
     defaultBranch: cfg.default_branch,
@@ -298,8 +302,8 @@ async function release() {
   const s = settings();
   const f = facts(repo, s);
   const cmp = ghJson([`repos/${repo}/compare/${s.releaseBranch}...${s.defaultBranch}`]);
-  const refuse = (reasons) => {
-    const body = `**Release aborted before changing anything.**\n${reasons.map((r) => `- ${r}`).join('\n')}`;
+  const refuse = (reasons, heading = 'Release aborted before changing anything.') => {
+    const body = `**${heading}**\n${reasons.map((r) => `- ${r}`).join('\n')}`;
     console.log(body);
     upsertIssue(repo, reasons, body);
     process.exitCode = 1;
@@ -337,25 +341,30 @@ async function release() {
   }
 
   // 2. Version bump through a PR into the default branch.
-  const branch = `auto-release/${tag}`;
-  git('config', 'user.name', 'github-actions[bot]');
-  git('config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com');
-  git('switch', '-c', branch);
-  if (s.bumpCommand) {
-    // The project's own bump (version file, changelog, ...). It gets VERSION, TAG, DATE and the notes as files.
-    const notesJson = `${process.env.RUNNER_TEMP || '/tmp'}/release-notes.json`;
-    fs.writeFileSync(notesJson, JSON.stringify(notes));
-    sh(s.bumpCommand, { VERSION: version, TAG: tag, DATE: date, NOTES_JSON_FILE: notesJson, NOTES_MD: md });
-  } else {
-    fs.writeFileSync(s.versionFile, withVersion(fs.readFileSync(s.versionFile, 'utf8'), version, isJson));
-  }
-  git('add', ...(s.bumpFiles.length ? s.bumpFiles : [s.versionFile]));
-  git('commit', '-m', `Release ${tag}`);
-  git('push', 'origin', branch);
   const assign = (n) => { if (s.assignee) post(repo, `issues/${n}`, { assignees: [s.assignee] }, 'PATCH'); };
-  const bump = post(repo, 'pulls', { title: `Release ${tag} (version bump)`, head: branch, base: s.defaultBranch, body: `Automated version bump and notes for ${tag}.\n\n${md}` });
-  assign(bump.number);
-  mergePr(repo, bump.number, `Release ${tag} (#${bump.number})`);
+  let bump;
+  try {
+    const branch = `auto-release/${tag}`;
+    git('config', 'user.name', 'github-actions[bot]');
+    git('config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com');
+    git('switch', '-c', branch);
+    if (s.bumpCommand) {
+      // The project's own bump (version file, changelog, ...). It gets VERSION, TAG, DATE and the notes as files.
+      const notesJson = `${process.env.RUNNER_TEMP || '/tmp'}/release-notes.json`;
+      fs.writeFileSync(notesJson, JSON.stringify(notes));
+      sh(s.bumpCommand, { VERSION: version, TAG: tag, DATE: date, NOTES_JSON_FILE: notesJson, NOTES_MD: md });
+    } else {
+      fs.writeFileSync(s.versionFile, withVersion(fs.readFileSync(s.versionFile, 'utf8'), version, isJson));
+    }
+    git('add', ...(s.bumpFiles.length ? s.bumpFiles : [s.versionFile]));
+    git('commit', '-m', `Release ${tag}`);
+    git('push', 'origin', branch);
+    bump = post(repo, 'pulls', { title: `Release ${tag} (version bump)`, head: branch, base: s.defaultBranch, body: `Automated version bump and notes for ${tag}.\n\n${md}` });
+    assign(bump.number);
+    mergePr(repo, bump.number, `Release ${tag} (#${bump.number})`);
+  } catch (e) {
+    return refuse([`The version bump failed: ${e.message}.`, f.migrations.length && s.migrate ? '**Migrations were already applied**; nothing else changed or merged.' : 'Nothing was merged.'], 'Release aborted.');
+  }
 
   // 3. Promote the default branch to the release branch.
   const promo = post(repo, 'pulls', { title: `Release ${tag}`, head: s.defaultBranch, base: s.releaseBranch, body: `${md}\n\n_Opened and merged by .github/workflows/auto-release.yml._` });

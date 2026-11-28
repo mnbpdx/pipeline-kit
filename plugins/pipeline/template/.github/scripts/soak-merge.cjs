@@ -67,7 +67,13 @@ async function run({ github, context, core, config = load(), dryRun = false }) {
   }
 
   for (const listed of prs.filter((p) => p.base.ref === config.default_branch)) {
-    const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: listed.number });
+    // Cheap pre-filter: only risk:low PRs can merge, so skip the per-PR API calls for the rest.
+    if (!listed.labels.some((l) => l.name === 'risk:low')) { core.info(`#${listed.number}: skip (not risk:low)`); continue; }
+    let { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: listed.number });
+    if (pr.mergeable == null) { // GitHub computes mergeability lazily; one retry
+      await new Promise((r) => setTimeout(r, 3000));
+      ({ data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: listed.number }));
+    }
     const sha = pr.head.sha;
     const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: sha, per_page: 100 }, (r) => r.data);
     const { data: commit } = await github.rest.repos.getCommit({ owner, repo, ref: sha });

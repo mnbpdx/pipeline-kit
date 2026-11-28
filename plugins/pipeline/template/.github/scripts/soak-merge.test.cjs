@@ -94,3 +94,15 @@ test('kill switch stops everything', async () => {
   await run({ github, context: ctx, core, config: cfg });
   assert.deepEqual(calls, []);
 });
+
+test('run skips non-risk:low PRs without extra API calls', async () => {
+  const { github, calls } = fakeGithub();
+  let gets = 0;
+  const get = github.rest.pulls.get;
+  github.rest.pulls.get = async (a) => { gets++; return get(a); };
+  const paginate = github.paginate;
+  github.paginate = async (fn, p) => (fn === 'prs' ? [{ number: 8, base: { ref: 'dev' }, labels: [{ name: 'risk:high' }] }] : paginate(fn, p));
+  await run({ github, context: ctx, core, config: cfg });
+  assert.equal(gets, 0);
+  assert.deepEqual(calls, []);
+});
