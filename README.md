@@ -15,7 +15,7 @@ A small issue -> PR -> soak -> merge -> release pipeline for repos worked in Cla
 ## Start
 
 1. `/plugin marketplace add mnbpdx/pipeline-kit` then `/plugin install pipeline@pipeline-kit` (pinning a tag with `#vX.Y.Z` is untested; verify on first use).
-2. In the target repo run `/pipeline:init`. `--check` verifies; `--upgrade` follows a new tag.
+2. In the target repo run `/pipeline:init`. `--check` verifies; `--upgrade` follows a new tag (core blocks via `plugins/pipeline/scripts/core-block.cjs`, which also runs standalone: `check` reports drift, `apply` rewrites).
 
 ## Guardrails
 
@@ -23,7 +23,7 @@ Risk only escalates and is read from the base branch, so a PR can't loosen its o
 
 ## Releases and versioning
 
-Tags and releases come from `release.yml` (Settings -> Actions -> General -> Workflow permissions = Read and write; first tag needs one manual run). Consumers pin a tag; workflows are copied, so `PIPELINE_VERSION` records the copy. To bump: `plugin.json`, `template/PIPELINE_VERSION`, `min_pipeline_version` in the template `.pipeline.yml`, `RELEASE_NOTES.md`.
+Tags and releases come from `release.yml` (Settings -> Actions -> General -> Workflow permissions = Read and write; first tag needs one manual run). Consumers pin a tag; workflows are copied, so `PIPELINE_VERSION` records the copy. To bump: `plugin.json`, `template/PIPELINE_VERSION`, the core block labels in the template `AGENTS.md` and `docs/project-instructions.md`, `min_pipeline_version` in the template `.pipeline.yml`, `RELEASE_NOTES.md`.
 
 ## Left out on purpose
 
@@ -31,4 +31,4 @@ Worktrees, personal QA branches, `/loop` tabs, terminal dashboards, lanes, `bloc
 
 ## Develop
 
-`node --test plugins/pipeline/template/.github/scripts/*.test.cjs` and `node scripts/check-kit.mjs`. The module's tests need the template's `pipeline-config.cjs` beside them (see `ci.yml`).
+`node --test plugins/pipeline/template/.github/scripts/*.test.cjs plugins/pipeline/scripts/*.test.cjs` and `node scripts/check-kit.mjs`. The module's tests need the template's `pipeline-config.cjs` beside them (see `ci.yml`).
