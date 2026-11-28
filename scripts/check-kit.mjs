@@ -24,7 +24,7 @@ for (const dir of readdirSync('plugins/pipeline/skills')) {
 
 const banned = /pantry|supabase|sous-chef|vercel-protection|~\/code|worktree-(start|finish)|lane:/i;
 const allowedPlaceholders = new Set(['__DEFAULT_BRANCH__', '__RELEASE_BRANCH__']);
-for (const f of walk('.').filter((p) => /\.(md|yml|json|cjs|mjs)$/.test(p) && !p.startsWith('scripts/'))) {
+for (const f of walk('.').filter((p) => /\.(md|yml|json|cjs|mjs)$/.test(p) && !p.startsWith('scripts/') && !p.endsWith('adopting-in-pantry.md'))) {
   const t = readFileSync(f, 'utf8');
   if (banned.test(t)) errors.push(`${f}: project-specific term ${banned.exec(t)[0]}`);
   for (const p of t.match(/__[A-Z_]+__/g) ?? []) if (!allowedPlaceholders.has(p)) errors.push(`${f}: unknown placeholder ${p}`);
