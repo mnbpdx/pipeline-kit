@@ -1,6 +1,6 @@
 # One config for the whole pipeline. Workflows and scripts read it.
 # Keep to simple YAML: key: value, 2-space nested maps, "- item" or [a, b] lists.
-min_pipeline_version: 0.2.0
+min_pipeline_version: 0.3.0
 
 project: my-project
 default_branch: dev        # PRs target this integration branch (the GitHub default branch)
@@ -13,6 +13,8 @@ verify:
   lint: npm run lint
   build: npm run build
   test: npm test
+  # env:                        # optional placeholders exported before the commands run
+  #   DATABASE_URL: postgres://ci:ci@localhost:5432/ci
 
 # Risk tiers. high = a human merges. server = high too, unless it also matches low.
 # Built in and always high: .github/**, .claude/**, .pipeline.yml, AGENTS.md, plugin config.
@@ -33,3 +35,4 @@ risk:
 release:
   version_file: package.json   # JSON with "version", or a plain text VERSION file
   notes_file: RELEASE_NOTES.md # markdown for the GitHub release
+  # notes_command: node scripts/release-notes.mjs   # optional: prints the notes to stdout; wins over notes_file

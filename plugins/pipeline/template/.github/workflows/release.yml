@@ -2,7 +2,8 @@ name: Release
 
 # Publishes the GitHub release + tag when a release PR lands on __RELEASE_BRANCH__, so cloud
 # threads (whose token can't create releases) never have to. Version comes from
-# release.version_file and notes from release.notes_file in .pipeline.yml.
+# release.version_file and notes from release.notes_file (or the stdout of
+# release.notes_command, for notes kept as data) in .pipeline.yml.
 # Idempotent: skips if the tag exists. Backfill: Actions -> Release -> Run workflow.
 on:
   push:
@@ -31,6 +32,11 @@ jobs:
             *.json) version="$(jq -r .version "$vfile")" ;;
             *) version="$(tr -d '[:space:]' < "$vfile")" ;;
           esac
+          ncmd="$(node .github/scripts/pipeline-config.cjs release.notes_command)"
+          if [ -n "$ncmd" ]; then
+            nfile="$RUNNER_TEMP/notes.md"
+            bash -c "$ncmd" > "$nfile"
+          fi
           tag="v${version#v}"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "$tag already released; nothing to do"; exit 0
