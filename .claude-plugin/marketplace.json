@@ -1,0 +1,12 @@
+{
+  "name": "pipeline-kit",
+  "description": "A small idea-to-production pipeline for Claude Projects: backlog, implement, ship, test, release.",
+  "owner": { "name": "mnbpdx" },
+  "plugins": [
+    {
+      "name": "pipeline",
+      "source": "./plugins/pipeline",
+      "description": "Issue-to-release skills driven by one .pipeline.yml"
+    }
+  ]
+}

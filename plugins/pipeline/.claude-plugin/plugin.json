@@ -1,0 +1,6 @@
+{
+  "name": "pipeline",
+  "version": "0.1.0",
+  "description": "Issue-to-release pipeline skills: init, backlog, implement, ship, test, release, improve. Configured by .pipeline.yml.",
+  "author": { "name": "mnbpdx" }
+}
