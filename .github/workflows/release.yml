@@ -1,0 +1,45 @@
+name: Release
+
+# The kit's own release workflow (the template's copy reads .pipeline.yml instead).
+# Publishes the GitHub release + tag when a release PR lands on main, so cloud
+# threads (whose token can't create releases) never have to. Version comes from the plugin
+# manifest, notes from RELEASE_NOTES.md.
+# Idempotent: skips if the tag exists. Backfill: Actions -> Release -> Run workflow.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The kit versions itself by its plugin manifest; notes come from RELEASE_NOTES.md.
+          vfile="plugins/pipeline/.claude-plugin/plugin.json"
+          nfile="RELEASE_NOTES.md"
+          [ -n "$vfile" ] || { echo "release.version_file is not set in .pipeline.yml; nothing to do"; exit 0; }
+          case "$vfile" in
+            *.json) version="$(jq -r .version "$vfile")" ;;
+            *) version="$(tr -d '[:space:]' < "$vfile")" ;;
+          esac
+          tag="v${version#v}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already released; nothing to do"; exit 0
+          fi
+          if [ -n "$nfile" ] && [ -f "$nfile" ]; then
+            gh release create "$tag" --title "$tag" --notes-file "$nfile" --target "$(git rev-parse HEAD)"
+          else
+            gh release create "$tag" --title "$tag" --generate-notes --target "$(git rev-parse HEAD)"
+          fi
+          echo "Released $tag"

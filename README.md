@@ -16,6 +16,10 @@ Web app with a preview URL (Vercel). Non-web repos set `preview: none`: `/test` 
 2. In the target repo run `/pipeline:init`. It asks a few questions, opens one PR with the template, then walks you through the rest one step at a time with links.
 3. `/pipeline:init --check` any time to verify the setup; `--upgrade` after a new tag.
 
+## Releases
+
+Tags and GitHub releases come from `release.yml` (cloud sessions can't create them). Needs Settings -> Actions -> General -> Workflow permissions = **Read and write**. The first tag needs one manual click (Actions -> Release -> Run workflow); after that it runs on every push to the release branch and skips versions already tagged. This kit uses the same workflow for itself: it reads `plugins/pipeline/.claude-plugin/plugin.json` and `RELEASE_NOTES.md`. The workflow file is high-trust: changing it needs the owner's explicit OK.
+
 ## How it works
 
 - **Risk tiers.** `risk.yml` labels each PR `risk:low` or `risk:high` from `.pipeline.yml`. It reads the config from the base branch, so a PR can't loosen its own rules. Only escalates.

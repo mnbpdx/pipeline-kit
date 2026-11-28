@@ -26,6 +26,9 @@ Say the PR is `risk:high` (it touches `.github/**`), so the owner merges it. Lin
 ## Step 2: Branches
 If the integration branch doesn't exist, create it from the release branch via REST. Then the owner sets it as the default branch: link `https://github.com/<owner>/<repo>/settings/branches`. Verify with `gh api repos/<owner>/<repo> --jq .default_branch`.
 
+## Step 2b: Let Actions create tags and releases
+Cloud tokens can't create tags or releases, so `release.yml` does it. The owner sets Settings -> Actions -> General -> Workflow permissions to **Read and write**: link `https://github.com/<owner>/<repo>/settings/actions`. Verify with `gh api repos/<owner>/<repo>/actions/permissions/workflow --jq .default_workflow_permissions` (expect `write`). The first tag needs one manual click: Actions -> Release -> Run workflow (link `https://github.com/<owner>/<repo>/actions/workflows/release.yml`); later releases are automatic when a release PR lands. `release.yml` is high-trust (it holds write access): it is `risk:high`, and changing it needs the owner's explicit OK.
+
 ## Step 3: Labels and the kill switch
 Create every label in `.github/labels.yml` that's missing (REST `POST repos/{o}/{r}/labels`, 422 = exists). Then create the kill-switch issue "Autonomy kill switch (keep open)" with a one-line body explaining the label; write its number into `kill_switch_issue` in `.pipeline.yml` (small PR, or fold it into step 1's PR by creating the issue first). Never put `Closes` for it in any PR.
 

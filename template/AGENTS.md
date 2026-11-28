@@ -33,6 +33,10 @@ Pipeline: `unplanned -> planned -> PR open -> merged -> released`. Skills come f
 
 **Bugs need a repro or a sure fix.** Fix a bug only after reproducing it, or when the cause is certain from the code (say why in the PR). Otherwise label it `icebox` and comment what was tried.
 
+## High-trust files
+
+`.github/workflows/release.yml` (has write access to tags and releases), other workflows, `.pipeline.yml` and this file change only with the owner's explicit OK.
+
 ## Risk tiers and auto-merge
 
 `risk.yml` labels every PR `risk:low` or `risk:high` from `.pipeline.yml` (`risk.*` globs and size limits; `.github/**`, `.claude/**`, `.pipeline.yml` and this file are always high). It only escalates and fails if the label is lowered.
