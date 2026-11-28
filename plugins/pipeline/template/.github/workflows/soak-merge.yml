@@ -1,6 +1,6 @@
 name: Soak merge
 
-# Merges green risk:low PRs into __DEFAULT_BRANCH__ once they have soaked (soak_hours in
+# Releases dead in-progress claims, and merges green risk:low PRs into __DEFAULT_BRANCH__ once they have soaked (soak_hours in
 # .pipeline.yml). Hold one by converting it to a draft; cancel by closing it. Any open issue
 # or PR labeled autonomy-paused stops it. No model involved; logic + tests in
 # .github/scripts/soak-merge.cjs. Script and config come from the default branch, never a PR.
@@ -13,7 +13,7 @@ on:
 permissions:
   contents: write       # merge
   pull-requests: write  # merge
-  issues: read          # kill-switch lookup, timeline
+  issues: write         # kill-switch lookup, timeline, release stale claims
   checks: read
 
 concurrency:

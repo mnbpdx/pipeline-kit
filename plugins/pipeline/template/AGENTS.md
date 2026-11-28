@@ -10,6 +10,7 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 - Never push to `__DEFAULT_BRANCH__` or `__RELEASE_BRANCH__`. Work on a feature branch (cloud sessions: their `claude/*` branch, in place). PRs use base `__DEFAULT_BRANCH__`.
 - Bring the base in with `git merge origin/__DEFAULT_BRANCH__`. Never rebase or force-push.
 - Claim an issue by labeling it `in-progress` first. A claim with no open PR and no activity for 24h is dead; remove it.
+- Issue labeled `review-before-merge`: give its PR `review-before-merge` and `human` too, and say the owner wants a look at the preview first.
 - Before opening a PR: run the `verify` commands, run `/code-review` (say "skipped, tiny diff" if under ~15 lines), fill `.github/pull_request_template.md` (including `Closes #N`).
 - UI changes: attach screenshots of the preview as `[label](url)` links in a PR comment, then re-read the comment to check no link is wrapped in backticks.
 - Then let the PR keep itself green: subscribe to its activity (cloud auto-fix) and fix failing checks and review comments.
@@ -26,6 +27,7 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 - `risk.yml` labels every PR `risk:low` or `risk:high` from `.pipeline.yml`. It only escalates; CI, agent config, this file and `.pipeline.yml` are always high.
 - `soak-merge.yml` merges a PR on its own only if it is `risk:low`, not a draft, not `mobile`, `human` or `review-before-merge`, all checks are green, and it has soaked `soak_hours`. A push or undraft restarts the clock; draft = hold, close = cancel.
 - `risk:high` waits for the owner. Agents never merge it.
+- If GitHub can't require status checks here (private repo, free plan), never merge, or ask the owner to merge, with red or missing checks.
 - Tuning: "should have checked with me" adds a glob to `risk.high`; "didn't need to ask" adds a `risk.low` carve-out. Both edit `.pipeline.yml`.
 - **Kill switch:** any open issue or PR labeled `autonomy-paused` stops every autonomous action. `bin/autonomy-paused` prints `running` or `paused`; anything but `running` means paused. First step of any scheduled run. Keep issue `kill_switch_issue` open and never put `Closes` for it in a PR.
 - Workflows, `.pipeline.yml` and this file change only with the owner's explicit OK.

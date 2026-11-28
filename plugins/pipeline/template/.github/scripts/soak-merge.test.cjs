@@ -1,7 +1,7 @@
 // node --test .github/scripts/soak-merge.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { eligible } = require('./soak-merge.cjs');
+const { eligible, deadClaims } = require('./soak-merge.cjs');
 
 const now = Date.parse('2026-01-10T12:00:00Z');
 const base = () => ({
@@ -32,3 +32,9 @@ test('red, pending or missing checks', () => {
 test('a recent push restarts the soak', () => assert.equal(why({ headDate: '2026-01-09T12:00:00Z' }), 'still soaking'));
 test('an undraft restarts the soak', () => assert.equal(why({ readyDates: ['2026-01-10T00:00:00Z'] }), 'still soaking'));
 test('exactly soak_hours old merges', () => assert.equal(eligible({ ...base(), headDate: '2026-01-08T12:00:00Z' }).ok, true));
+
+const issue = (n, over = {}) => ({ number: n, updated_at: '2026-01-08T00:00:00Z', labels: [{ name: 'in-progress' }], ...over });
+test('stale claim with no PR is released', () => assert.deepEqual(deadClaims({ issues: [issue(5)], prs: [], now }), [5]));
+test('claim with an open Closes PR is kept', () => assert.deepEqual(deadClaims({ issues: [issue(5)], prs: [{ body: 'Closes #5' }], now }), []));
+test('recent claim is kept', () => assert.deepEqual(deadClaims({ issues: [issue(5, { updated_at: '2026-01-10T06:00:00Z' })], prs: [], now }), []));
+test('PRs are never treated as claims', () => assert.deepEqual(deadClaims({ issues: [issue(5, { pull_request: {} })], prs: [], now }), []));

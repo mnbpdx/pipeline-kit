@@ -1,4 +1,5 @@
-// Merges green risk:low PRs once they have soaked. No model involved.
+// Merges green risk:low PRs once they have soaked, and releases dead in-progress claims.
+// No model involved.
 // Tests: node --test .github/scripts/soak-merge.test.cjs
 // Config (soak_hours, default_branch) comes from .pipeline.yml on the default branch.
 
@@ -26,14 +27,33 @@ function eligible({ pr, checks, headDate, readyDates = [], now = Date.now(), soa
   return { ok: true };
 }
 
+// Pure. An `in-progress` issue untouched for claimHours with no open PR that says
+// `Closes #N` is a dead claim: returns the issue numbers to release.
+function deadClaims({ issues, prs, now = Date.now(), claimHours = 24 }) {
+  const claimed = new Set();
+  for (const pr of prs) for (const m of (pr.body || '').matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)) claimed.add(Number(m[1]));
+  return issues
+    .filter((i) => !i.pull_request && i.labels.some((l) => l.name === 'in-progress'))
+    .filter((i) => !claimed.has(i.number) && now - Date.parse(i.updated_at) >= claimHours * 3600e3)
+    .map((i) => i.number);
+}
+
 async function run({ github, context, core, config = load() }) {
   const { owner, repo } = context.repo;
   // Kill switch: any open issue or PR labeled autonomy-paused. A failed check throws, so nothing merges.
   const paused = await github.paginate(github.rest.issues.listForRepo, { owner, repo, labels: 'autonomy-paused', state: 'open', per_page: 1 });
   if (paused.length) { core.notice(`Paused by #${paused[0].number}`); return; }
 
-  const prs = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', base: config.default_branch, per_page: 100 });
-  for (const listed of prs) {
+  const prs = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
+
+  const claimed = await github.paginate(github.rest.issues.listForRepo, { owner, repo, labels: 'in-progress', state: 'open', per_page: 100 });
+  for (const n of deadClaims({ issues: claimed, prs })) {
+    await github.rest.issues.removeLabel({ owner, repo, issue_number: n, name: 'in-progress' });
+    await github.rest.issues.createComment({ owner, repo, issue_number: n, body: 'Claim released: no open PR with `Closes #' + n + '` and no activity for 24h.' });
+    core.notice(`Released stale claim on #${n}`);
+  }
+
+  for (const listed of prs.filter((p) => p.base.ref === config.default_branch)) {
     const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: listed.number });
     const sha = pr.head.sha;
     const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: sha, per_page: 100 }, (r) => r.data);
@@ -47,4 +67,4 @@ async function run({ github, context, core, config = load() }) {
   }
 }
 
-module.exports = { eligible, run };
+module.exports = { eligible, deadClaims, run };
