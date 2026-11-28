@@ -1,2 +1,2 @@
-### New
-- First release: the `pipeline` plugin (`init`, `backlog`, `implement`, `ship`, `test`, `release`, `improve`) and the `template/` it installs into a repo.
+### Fixed
+- The `template/` folder now ships inside the plugin, so `/pipeline:init` can find it after a normal install.

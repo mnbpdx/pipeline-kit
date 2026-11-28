@@ -10,9 +10,9 @@ const walk = (d) => readdirSync(d).flatMap((n) => {
 });
 
 const plugin = JSON.parse(readFileSync('plugins/pipeline/.claude-plugin/plugin.json', 'utf8'));
-const ver = readFileSync('template/PIPELINE_VERSION', 'utf8').trim();
+const ver = readFileSync('plugins/pipeline/template/PIPELINE_VERSION', 'utf8').trim();
 if (plugin.version !== ver) errors.push(`plugin.json ${plugin.version} != PIPELINE_VERSION ${ver}`);
-if (!readFileSync('template/.pipeline.yml', 'utf8').includes(`min_pipeline_version: ${ver}`)) errors.push('template .pipeline.yml min_pipeline_version != PIPELINE_VERSION');
+if (!readFileSync('plugins/pipeline/template/.pipeline.yml', 'utf8').includes(`min_pipeline_version: ${ver}`)) errors.push('template .pipeline.yml min_pipeline_version != PIPELINE_VERSION');
 
 for (const dir of readdirSync('plugins/pipeline/skills')) {
   const t = readFileSync(`plugins/pipeline/skills/${dir}/SKILL.md`, 'utf8');

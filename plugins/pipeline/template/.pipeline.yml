@@ -1,6 +1,6 @@
 # One config for the whole pipeline. Skills, workflows and risk-tier.cjs read it.
 # Keep to simple YAML: key: value, 2-space nested maps, "- item" or [a, b] lists.
-min_pipeline_version: 0.1.0
+min_pipeline_version: 0.1.1
 
 project: my-project
 default_branch: dev        # PRs target this integration branch (the GitHub default branch)

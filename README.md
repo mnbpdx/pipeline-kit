@@ -3,7 +3,7 @@
 A small idea-to-production pipeline for repos worked in Claude Projects (cloud sessions): issue -> plan -> PR -> soak -> merge -> release, with a risk tier deciding what a human must look at.
 
 - **`plugins/pipeline`**: the skills. `init`, `backlog`, `implement`, `ship`, `test`, `release`, and the optional `improve`.
-- **`template/`**: what `init` copies into a repo: CI, risk labeling, unblock-issues and release workflows, the kill-switch script, PR template and issue forms, labels, an `AGENTS.md` skeleton, and autopilot and project-instructions prompts.
+- **`plugins/pipeline/template/`**: what `init` copies into a repo: CI, risk labeling, unblock-issues and release workflows, the kill-switch script, PR template and issue forms, labels, an `AGENTS.md` skeleton, and autopilot and project-instructions prompts.
 - **`.pipeline.yml`** (in the template): the one config. Branches, soak hours, verify commands, preview kind, UI globs, risk globs, release files, optional modules.
 
 ## Defaults
@@ -12,7 +12,7 @@ Web app with a preview URL (Vercel). Non-web repos set `preview: none`: `/test` 
 
 ## Start
 
-1. Install the plugin, pinned to a tag: `/plugin marketplace add mnbpdx/pipeline-kit#v0.1.0` then `/plugin install pipeline@pipeline-kit`. (The `#tag` ref syntax is untested; verify it on first use.)
+1. Install the plugin, pinned to a tag: `/plugin marketplace add mnbpdx/pipeline-kit#v0.1.1` then `/plugin install pipeline@pipeline-kit`. (The `#tag` ref syntax is untested; verify it on first use.)
 2. In the target repo run `/pipeline:init`. It asks a few questions, opens one PR with the template, then walks you through the rest one step at a time with links.
 3. `/pipeline:init --check` any time to verify the setup; `--upgrade` after a new tag.
 
@@ -37,4 +37,4 @@ Semver tags on this repo; consumers pin one. Skills read `min_pipeline_version` 
 
 ## Develop
 
-`node --test template/.github/scripts/*.test.cjs` and `node scripts/check-kit.mjs`.
+`node --test plugins/pipeline/template/.github/scripts/*.test.cjs` and `node scripts/check-kit.mjs`.

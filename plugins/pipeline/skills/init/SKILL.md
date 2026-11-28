@@ -7,7 +7,7 @@ Walk the owner through setup. **One step per message.** Each step says what you 
 
 `$ARGUMENTS`: empty = full setup, `--check` = run only the checks at the bottom, `--upgrade` = see the end.
 
-The template files live in this plugin's repo under `template/` (find them next to this plugin's install directory, or fetch `template/` from `mnbpdx/pipeline-kit` at the tag the plugin is pinned to). They are copied, not linked.
+The template files ship inside this plugin, at `${CLAUDE_PLUGIN_ROOT}/template/` (if that variable is not set, find the `template/` folder beside the plugin's `skills/` folder). They are copied, not linked.
 
 ## Step 0: Questions (one per message)
 1. Which repo? (`owner/name`; link https://github.com/new if it doesn't exist yet, empty, private.)
