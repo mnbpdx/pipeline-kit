@@ -6,7 +6,7 @@ A small issue -> PR -> soak -> merge -> release pipeline for repos worked in Cla
 
 - **`plugins/pipeline/skills/init`**: the only skill. Sets a repo up, checks it (`--check`), upgrades it (`--upgrade`).
 - **`plugins/pipeline/template/`**, copied into a repo by `init`:
-  - `AGENTS.md`: the rules (one page). Everything else defers to it.
+  - `AGENTS.md`: the rules (one page). Everything else defers to it. It and `docs/project-instructions.md` are split into a kit-managed **core block** (between `pipeline-kit:core` markers) and a **project section** the repo owns. `init --upgrade` rewrites only the core block, `--check` reports drift in it.
   - Workflows: `ci` (your verify commands), `risk` (labels PRs `risk:low`/`risk:high`), `soak-merge` (merges green `risk:low` PRs after the soak), `release` (tag and GitHub release, since cloud tokens can't).
   - `.pipeline.yml` (the one config), `labels.yml`, PR and issue templates, `bin/autonomy-paused` (kill switch), `docs/project-instructions.md`.
 - **`plugins/pipeline/modules/auto-release/`**, optional, copied only when asked: scheduled gates, then (only with repo variable `RELEASE_ENABLED=true`) migrations, a version-bump PR, release-branch promotion, smoke test with rollback, tag and release, plus an optional webhook announcement. Configured by `auto_release` in `.pipeline.yml`.
