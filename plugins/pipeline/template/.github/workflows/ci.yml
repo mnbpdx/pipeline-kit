@@ -28,6 +28,10 @@ jobs:
       # --- End project setup ---
       - name: Pipeline tests
         run: node --test .github/scripts/*.test.cjs
+      - name: Verify env (verify.env from .pipeline.yml)
+        # Placeholder values some builds need to import the app. Never put real secrets here.
+        run: |
+          node -e "const e=require('./.github/scripts/pipeline-config.cjs').load().verify.env||{};require('fs').appendFileSync(process.env.GITHUB_ENV,Object.entries(e).map(([k,v])=>k+'='+v+'\\n').join(''))"
       - name: Verify (lint, build, test from .pipeline.yml)
         run: |
           set -euo pipefail
