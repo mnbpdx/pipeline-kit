@@ -19,4 +19,5 @@ jobs:
           mkdir "$RUNNER_TEMP/mod"
           cp plugins/pipeline/template/.github/scripts/pipeline-config.cjs plugins/pipeline/modules/auto-release/.github/scripts/* "$RUNNER_TEMP/mod/"
           node --test "$RUNNER_TEMP/mod"/*.test.cjs
+      - run: node --test plugins/pipeline/scripts/*.test.cjs
       - run: node scripts/check-kit.mjs

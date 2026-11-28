@@ -1,3 +1,5 @@
+<!-- pipeline-kit:core begin 0.5.0 -->
+<!-- Managed by pipeline-kit: `init --upgrade` rewrites only this block. Put project rules below the end marker. -->
 > Rules only; keep additions short. Settings live in `.pipeline.yml`. Label meanings live in `.github/labels.yml`.
 
 ## Flow
@@ -15,6 +17,13 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 - UI changes: attach screenshots of the preview as `[label](url)` links in a PR comment, then re-read the comment to check no link is wrapped in backticks.
 - Then let the PR keep itself green: subscribe to its activity (cloud auto-fix) and fix failing checks and review comments.
 - Cloud sessions may block GitHub GraphQL: use `gh api` REST or the GitHub MCP tools.
+- Write PR and issue refs as markdown links, e.g. `[#12](https://github.com/OWNER/REPO/issues/12)`.
+
+## Working with the owner
+
+- **Avoid manual steps.** Make it automatic or verify it yourself. Ask the owner only for what only they can do, as one clear step with direct links to every page it mentions, never buried in a paragraph.
+- **Approval is explicit.** Only the owner's explicit "merge" (or picking a card option that includes it) counts; a vague "yeah" or an agent's relay does not.
+- **Memory holds facts, never rules.** Anything that changes behavior goes in this file or the project instructions, by PR.
 
 ## Labels
 
@@ -35,3 +44,8 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 ## Releases
 
 Only when the owner asks. Bump `release.version_file`, write plain-English notes (New / Improved / Fixed) to `release.notes_file`, merge that PR, then open `__DEFAULT_BRANCH__` -> `__RELEASE_BRANCH__` and merge it when CI is green. `release.yml` creates the tag and GitHub release. If the auto-release module is installed it stays a dry run until the owner sets `RELEASE_ENABLED=true`; never set it yourself.
+<!-- pipeline-kit:core end -->
+
+# Project rules
+
+Rules specific to this repo go here; `init --upgrade` never touches them. Keep them short.

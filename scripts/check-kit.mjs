@@ -14,6 +14,13 @@ const ver = readFileSync('plugins/pipeline/template/PIPELINE_VERSION', 'utf8').t
 if (plugin.version !== ver) errors.push(`plugin.json ${plugin.version} != PIPELINE_VERSION ${ver}`);
 if (!readFileSync('plugins/pipeline/template/.pipeline.yml', 'utf8').includes(`min_pipeline_version: ${ver}`)) errors.push('template .pipeline.yml min_pipeline_version != PIPELINE_VERSION');
 
+for (const f of ['AGENTS.md', 'docs/project-instructions.md']) {
+  const t = readFileSync(`plugins/pipeline/template/${f}`, 'utf8');
+  const m = /<!-- pipeline-kit:core begin ([\w.]+) -->[\s\S]*<!-- pipeline-kit:core end -->/.exec(t);
+  if (!m) errors.push(`template ${f}: missing core block markers`);
+  else if (m[1] !== ver) errors.push(`template ${f}: core block label ${m[1]} != PIPELINE_VERSION ${ver}`);
+}
+
 for (const dir of readdirSync('plugins/pipeline/skills')) {
   const t = readFileSync(`plugins/pipeline/skills/${dir}/SKILL.md`, 'utf8');
   const m = /^---\nname: (.+)\ndescription: (.+)\n---\n/.exec(t);
