@@ -1,6 +1,6 @@
 # One config for the whole pipeline. Workflows and scripts read it.
 # Keep to simple YAML: key: value, 2-space nested maps, "- item" or [a, b] lists.
-min_pipeline_version: 0.5.0
+min_pipeline_version: 0.5.1
 
 project: my-project
 default_branch: dev        # PRs target this integration branch (the GitHub default branch)
@@ -67,4 +67,5 @@ release:
 #   migrations_path: db/migrations/    # added files here must be expand-only (no drop/rename/NOT NULL) or the release refuses
 #   migrate_dry_run_command: ./migrate --dry-run   # runs before anything changes; failure aborts
 #   migrate_command: ./migrate                      # runs before the release merges (secrets come from the workflow env)
+#   blocking_issue_titles: ["Dev migrations failed"]  # an open issue with one of these titles refuses the release
 #   announce_format: discord           # discord (embed) or text ({"text": ...}); needs secret RELEASE_WEBHOOK_URL

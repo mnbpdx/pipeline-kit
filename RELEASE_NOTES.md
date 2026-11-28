@@ -1,11 +1,8 @@
-### Added
-- `AGENTS.md` and `docs/project-instructions.md` templates are split into a kit-managed core block (between `<!-- pipeline-kit:core begin X -->` / `end` markers) and a project section the repo owns.
-- `init --upgrade` rewrites only the core blocks (via `plugins/pipeline/scripts/core-block.cjs apply`), never the project section; `init --check` reports core drift (`check`: current, outdated, edited, no-markers) without changing anything.
-- New core rules: avoid manual steps (one clear step with links, never buried), only an explicit "merge" is approval, memory holds facts and never rules, PR/issue refs as markdown links, notifications reach the owner, resolve finished threads.
-
-- `kit-upgrade.yml` workflow (weekly): when the kit tags a newer release, opens a PR applying the new core blocks, listing any other template files that changed. Owner merges.
-- Optional autopilot module (`modules/autopilot/docs/autopilot-prompt.md`): core block (kill switch, decision cards, autofix, caps, report, resolve) plus a project section for schedule and jobs.
-- `.pipeline.yml` `external:` block names the settings outside git (cloud setup script, network hosts, secret names, schedule); `init --check` lists and verifies them.
+### Improved
+- Auto-release: the read-only migration dry run now also runs on every gate run (not only release day), so a broken secret or migration history shows up days early. The workflow installs project tooling before the gate step.
+- Auto-release: the kill switch is re-checked right before migrations are applied and before promoting to the release branch.
+- Auto-release: failures (gate refusal on release day, migration, bump, smoke test, rollback) are also posted to the release webhook, not only the status issue.
+- New `auto_release.blocking_issue_titles`: an open issue with a listed title (for example a failed dev migration run) refuses the release.
 
 ### Upgrading
-- Wrap the kit-owned text in your `AGENTS.md` and `docs/project-instructions.md` in the core markers (keep your own rules below the end marker), then run `init --upgrade`. Anything you edited inside the core moves to the project section.
+- Rerun `init --upgrade`; the auto-release workflow now needs the project-tooling step before `final` and the migration secret on the `final` step if you use `migrate_dry_run_command`.

@@ -64,17 +64,21 @@ jobs:
               echo "::endgroup::"
             fi
           done
+      # --- Project tooling for auto_release.migrate_command etc. (for example install a CLI). ---
+      # Runs before `final`: the read-only migration dry run needs the CLI too.
+      # --- End project tooling ---
       - id: final
         run: node .github/scripts/auto-release.cjs final
         env:
+          RELEASE_WEBHOOK_URL: ${{ secrets.RELEASE_WEBHOOK_URL }} # failure ping (optional)
+          # Project secrets the dry run reads (same ones as the release step below).
           RELEASE_ENABLED: ${{ vars.RELEASE_ENABLED }}
           CI_RESULT: ${{ steps.verify.outcome }}
-      # --- Project tooling for auto_release.migrate_command etc. (for example install a CLI). ---
-      # --- End project tooling ---
       - id: release
         if: steps.final.outputs.go == 'true'
         run: node .github/scripts/auto-release.cjs release
         env:
+          RELEASE_WEBHOOK_URL: ${{ secrets.RELEASE_WEBHOOK_URL }} # failure ping (optional)
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # release notes (optional; falls back to commit subjects)
           # --- Project secrets: whatever migrate_command / bump_command read from the environment. ---
           # --- End project secrets ---
