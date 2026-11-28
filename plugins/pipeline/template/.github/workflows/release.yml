@@ -9,6 +9,8 @@ on:
   push:
     branches: [__RELEASE_BRANCH__]
   workflow_dispatch:
+  schedule:
+    - cron: '47 11 * * *' # daily backstop: a merge made with the default token fires no push event, so this heals a missed tag
 
 permissions:
   contents: write

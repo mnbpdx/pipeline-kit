@@ -20,6 +20,7 @@ permissions:
   contents: write       # merge
   pull-requests: write  # merge
   issues: write         # kill-switch lookup, timeline, release stale claims
+  statuses: read        # a failed preview deploy holds the merge
   checks: read
   actions: write        # dispatch after_merge.dispatch_workflow
 

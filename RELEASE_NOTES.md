@@ -1,8 +1,10 @@
 ### Improved
-- Auto-release: the read-only migration dry run now also runs on every gate run (not only release day), so a broken secret or migration history shows up days early. The workflow installs project tooling before the gate step.
-- Auto-release: the kill switch is re-checked right before migrations are applied and before promoting to the release branch.
-- Auto-release: failures (gate refusal on release day, migration, bump, smoke test, rollback) are also posted to the release webhook, not only the status issue.
-- New `auto_release.blocking_issue_titles`: an open issue with a listed title (for example a failed dev migration run) refuses the release.
+- Agent and session config is always `risk:high`: `CLAUDE.md`, `docs/project-instructions.md`, `docs/autopilot-prompt.md`, `.mcp.json`, `.pipeline/**`, `bin/autonomy-paused` (a PR can no longer rewrite its own rules and soak-merge).
+- Auto-release: a manual run is a **dry run unless the "release" box is ticked**, and the report's first line says which it was (`RELEASING FOR REAL` or `DRY RUN`).
+- Auto-release: a failed smoke test no longer reverts the release merge on git (that silently dropped the release from every later one). Set `auto_release.rollback_command` to roll the deployment back; with none set it alerts and says so.
+- Soak-merge: a failed commit status (for example a preview deploy) holds the merge.
+- `release.yml` also runs daily, so a tag missed because a merge fired no push event heals within a day.
+- Core AGENTS § Releases is split into "auto-release installed" and "no module".
 
 ### Upgrading
-- Rerun `init --upgrade`; the auto-release workflow now needs the project-tooling step before `final` and the migration secret on the `final` step if you use `migrate_dry_run_command`.
+- Rerun `init --upgrade`. If you use auto-release, add the `release` input and `MANUAL_RELEASE` env (they come with the workflow) and, if you want automatic rollback, `auto_release.rollback_command`. `soak-merge.yml` now needs `statuses: read`.

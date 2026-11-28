@@ -106,3 +106,10 @@ test('run labels the PR and fails on a manual downgrade', async () => {
   assert.match(failed, /below the computed tier/);
   assert.deepEqual(calls, []);
 });
+
+test('files that steer agents or sessions are always high', () => {
+  for (const p of ['CLAUDE.md', 'docs/project-instructions.md', 'docs/autopilot-prompt.md', '.mcp.json', '.pipeline/cloud-setup.sh', 'bin/autonomy-paused']) {
+    assert.equal(tier([f(p)]), 'high', p);
+  }
+  assert.equal(tier([f('APP.md')]), 'low');
+});

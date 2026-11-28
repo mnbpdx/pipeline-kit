@@ -12,8 +12,9 @@ const PASSING = ['success', 'skipped', 'neutral'];
 // Pure. Returns { ok: true } or { ok: false, why }.
 //   pr      - REST pull request ({ draft, mergeable, labels:[{name}], created_at })
 //   checks  - check runs on the head commit ({ status, conclusion })
+//   statuses - commit statuses (e.g. a Vercel deploy): any `failure` or `error` holds the merge
 //   headDate / readyDates - ISO dates: head commit, each ready_for_review event
-function eligible({ pr, checks, headDate, readyDates = [], now = Date.now(), soakHours }) {
+function eligible({ pr, checks, statuses = [], headDate, readyDates = [], now = Date.now(), soakHours }) {
   const labels = pr.labels.map((l) => l.name);
   if (pr.draft) return { ok: false, why: 'draft' };
   if (!labels.includes('risk:low')) return { ok: false, why: 'not risk:low' };
@@ -22,6 +23,7 @@ function eligible({ pr, checks, headDate, readyDates = [], now = Date.now(), soa
   if (pr.mergeable !== true) return { ok: false, why: 'not mergeable (conflict or still computing)' };
   if (!checks.length) return { ok: false, why: 'no checks' };
   if (checks.some((c) => c.status !== 'completed' || !PASSING.includes(c.conclusion))) return { ok: false, why: 'checks not green' };
+  if (statuses.some((s) => s.state === 'failure' || s.state === 'error')) return { ok: false, why: 'a commit status failed (for example a preview deploy)' };
   // A push or an undraft restarts the clock.
   const start = Math.max(...[pr.created_at, headDate, ...readyDates].filter(Boolean).map((d) => Date.parse(d)));
   if (now - start < soakHours * 3600e3) return { ok: false, why: 'still soaking' };
@@ -76,10 +78,11 @@ async function run({ github, context, core, config = load(), dryRun = false }) {
     }
     const sha = pr.head.sha;
     const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: sha, per_page: 100 }, (r) => r.data);
+    const { data: combined } = await github.rest.repos.getCombinedStatusForRef({ owner, repo, ref: sha });
     const { data: commit } = await github.rest.repos.getCommit({ owner, repo, ref: sha });
     const events = await github.paginate(github.rest.issues.listEventsForTimeline, { owner, repo, issue_number: pr.number, per_page: 100 });
     const readyDates = events.filter((e) => e.event === 'ready_for_review').map((e) => e.created_at);
-    const verdict = eligible({ pr, checks, headDate: commit.commit.committer.date, readyDates, soakHours: config.soak_hours });
+    const verdict = eligible({ pr, checks, statuses: combined.statuses, headDate: commit.commit.committer.date, readyDates, soakHours: config.soak_hours });
     if (!verdict.ok) { core.info(`#${pr.number}: skip (${verdict.why})`); continue; }
     if (dryRun) { core.info(`#${pr.number}: dry run, would merge`); continue; }
     await github.rest.pulls.merge({ owner, repo, pull_number: pr.number, merge_method: 'merge' });
