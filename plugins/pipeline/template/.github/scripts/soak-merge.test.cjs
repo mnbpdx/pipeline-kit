@@ -38,3 +38,71 @@ test('stale claim with no PR is released', () => assert.deepEqual(deadClaims({ i
 test('claim with an open Closes PR is kept', () => assert.deepEqual(deadClaims({ issues: [issue(5)], prs: [{ body: 'Closes #5' }], now }), []));
 test('recent claim is kept', () => assert.deepEqual(deadClaims({ issues: [issue(5, { updated_at: '2026-01-10T06:00:00Z' })], prs: [], now }), []));
 test('PRs are never treated as claims', () => assert.deepEqual(deadClaims({ issues: [issue(5, { pull_request: {} })], prs: [], now }), []));
+
+const { afterMergeWorkflow, run } = require('./soak-merge.cjs');
+test('afterMergeWorkflow: off by default, path-limited, or every merge', () => {
+  assert.equal(afterMergeWorkflow(['a.js'], {}), null);
+  assert.equal(afterMergeWorkflow(['a.js'], { dispatch_workflow: 'm.yml', when_paths: ['db/migrations/**'] }), null);
+  assert.equal(afterMergeWorkflow(['a.js', 'db/migrations/1.sql'], { dispatch_workflow: 'm.yml', when_paths: ['db/migrations/**'] }), 'm.yml');
+  assert.equal(afterMergeWorkflow(['a.js'], { dispatch_workflow: 'm.yml', when_paths: [] }), 'm.yml');
+});
+
+// A fake Octokit: one soaked, green risk:low PR touching a migration.
+function fakeGithub({ paused = false, files = ['db/migrations/1.sql'] } = {}) {
+  const calls = [];
+  const rest = {
+    issues: { listForRepo: 'issues', listEventsForTimeline: 'events', removeLabel: async () => {}, createComment: async () => {} },
+    pulls: {
+      list: 'prs', listFiles: 'files',
+      get: async () => ({ data: { number: 7, draft: false, mergeable: true, created_at: '2026-01-01T00:00:00Z', head: { sha: 's' }, labels: [{ name: 'risk:low' }], base: { ref: 'dev' } } }),
+      merge: async (a) => { calls.push(['merge', a.pull_number]); },
+    },
+    checks: { listForRef: 'checks' },
+    repos: { getCommit: async () => ({ data: { commit: { committer: { date: '2026-01-01T00:00:00Z' } } } }) },
+    actions: { createWorkflowDispatch: async (a) => { calls.push(['dispatch', a.workflow_id, a.ref]); } },
+  };
+  const paginate = async (fn) => {
+    if (fn === 'issues') return paused ? [{ number: 804 }] : [];
+    if (fn === 'prs') return [{ number: 7, base: { ref: 'dev' }, labels: [{ name: 'risk:low' }] }];
+    if (fn === 'checks') return [{ status: 'completed', conclusion: 'success' }];
+    if (fn === 'files') return files.map((filename) => ({ filename }));
+    return [];
+  };
+  return { github: { rest, paginate }, calls };
+}
+const ctx = { repo: { owner: 'o', repo: 'r' } };
+const core = { notice() {}, info() {} };
+const cfg = { default_branch: 'dev', soak_hours: 48, after_merge: { dispatch_workflow: 'migrate-dev.yml', when_paths: ['db/migrations/**'] } };
+
+test('run merges, then dispatches the after_merge workflow when its paths changed', async () => {
+  const { github, calls } = fakeGithub();
+  await run({ github, context: ctx, core, config: cfg });
+  assert.deepEqual(calls, [['merge', 7], ['dispatch', 'migrate-dev.yml', 'dev']]);
+});
+test('run does not dispatch when no matching path changed', async () => {
+  const { github, calls } = fakeGithub({ files: ['src/a.js'] });
+  await run({ github, context: ctx, core, config: cfg });
+  assert.deepEqual(calls, [['merge', 7]]);
+});
+test('dry run neither merges nor dispatches', async () => {
+  const { github, calls } = fakeGithub();
+  await run({ github, context: ctx, core, config: cfg, dryRun: true });
+  assert.deepEqual(calls, []);
+});
+test('kill switch stops everything', async () => {
+  const { github, calls } = fakeGithub({ paused: true });
+  await run({ github, context: ctx, core, config: cfg });
+  assert.deepEqual(calls, []);
+});
+
+test('run skips non-risk:low PRs without extra API calls', async () => {
+  const { github, calls } = fakeGithub();
+  let gets = 0;
+  const get = github.rest.pulls.get;
+  github.rest.pulls.get = async (a) => { gets++; return get(a); };
+  const paginate = github.paginate;
+  github.paginate = async (fn, p) => (fn === 'prs' ? [{ number: 8, base: { ref: 'dev' }, labels: [{ name: 'risk:high' }] }] : paginate(fn, p));
+  await run({ github, context: ctx, core, config: cfg });
+  assert.equal(gets, 0);
+  assert.deepEqual(calls, []);
+});

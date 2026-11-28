@@ -1,12 +1,18 @@
 # One config for the whole pipeline. Workflows and scripts read it.
 # Keep to simple YAML: key: value, 2-space nested maps, "- item" or [a, b] lists.
-min_pipeline_version: 0.3.0
+min_pipeline_version: 0.4.0
 
 project: my-project
 default_branch: dev        # PRs target this integration branch (the GitHub default branch)
 release_branch: main       # release PR merges default_branch into this; leave empty for no release flow
 kill_switch_issue: 0       # number of the always-open issue init creates; label any open issue autonomy-paused to pause
 soak_hours: 48             # how long a green risk:low PR waits before soak-merge.yml merges it
+
+# Optional: after soak-merge merges a PR, dispatch another workflow (a merge made with the
+# default token fires no push event). Example: apply database migrations to a dev database.
+# after_merge:
+#   dispatch_workflow: migrate-dev.yml    # file under .github/workflows/, needs a workflow_dispatch trigger
+#   when_paths: [db/migrations/**]        # only when the PR touched these globs; omit for every merge
 
 # Commands every PR must pass (ci.yml runs them). Leave one empty to skip it.
 verify:
@@ -36,3 +42,21 @@ release:
   version_file: package.json   # JSON with "version", or a plain text VERSION file
   notes_file: RELEASE_NOTES.md # markdown for the GitHub release
   # notes_command: node scripts/release-notes.mjs   # optional: prints the notes to stdout; wins over notes_file
+
+# Optional auto-release module (`init` copies plugins/pipeline/modules/auto-release when asked).
+# Off until repo variable RELEASE_ENABLED=true; without it the workflow only reports a dry run.
+# Every key is optional. release.version_file is the version it bumps.
+# auto_release:
+#   product: Acme, a widget app        # named in the release-notes prompt and announcement; default: project
+#   day: Mon                           # release weekday in `timezone`; empty = any weekday
+#   hour: 10                           # local hour the scheduled run acts on (match the workflow crons)
+#   timezone: America/Los_Angeles      # default UTC
+#   assignee: octocat                  # assigned to the release PRs
+#   prod_url: https://example.com      # set to smoke-test the deploy (needs GitHub deployment statuses) and roll back on failure
+#   smoke_path: /login                 # a path that returns 200 when the deploy is healthy; default /
+#   bump_command: node scripts/bump.mjs     # replaces the default bump; gets VERSION, TAG, DATE, NOTES_JSON_FILE, NOTES_MD
+#   bump_files: [package.json, CHANGELOG.md]  # files committed by the bump; default: release.version_file
+#   migrations_path: db/migrations/    # added files here must be expand-only (no drop/rename/NOT NULL) or the release refuses
+#   migrate_dry_run_command: ./migrate --dry-run   # runs before anything changes; failure aborts
+#   migrate_command: ./migrate                      # runs before the release merges (secrets come from the workflow env)
+#   announce_format: discord           # discord (embed) or text ({"text": ...}); needs secret RELEASE_WEBHOOK_URL
