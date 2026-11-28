@@ -43,6 +43,7 @@ function settings(cfg = load()) {
     migrateDryRun: a.migrate_dry_run_command || '',
     migrate: a.migrate_command || '',
     announceFormat: a.announce_format || 'discord',
+    rollbackCommand: a.rollback_command || '', // runs when the smoke test fails; empty = no automatic rollback (never a git revert)
     blockingIssues: list(a.blocking_issue_titles), // open issues with these titles refuse a release (e.g. a failed dev migration run)
   };
 }
@@ -399,15 +400,17 @@ async function release() {
     ? await smokeTest(s.prodUrl, async () => deployStateFor(repo, mergeSha), { path: s.smokePath })
     : (console.log('auto_release.prod_url not set — skipping the smoke test.'), { ok: true });
   if (!smoke.ok) {
+    // A git revert of the release merge is NOT a rollback: dev's commits stay ancestors of the release branch,
+    // so the next release would silently leave them out. Roll back the deployment instead, or ask a human.
     let rolledBack = false;
-    try {
-      git('fetch', 'origin', s.releaseBranch);
-      git('switch', '-C', 'rollback', `origin/${s.releaseBranch}`);
-      git('revert', '-m', '1', '--no-edit', mergeSha);
-      git('push', 'origin', `HEAD:${s.releaseBranch}`);
-      rolledBack = true;
-    } catch (e) { console.error('Rollback failed:', e.message); }
-    const reasons = [`${tag} failed the post-deploy smoke test (${smoke.detail}).`, rolledBack ? `Reverted the merge on \`${s.releaseBranch}\` (${mergeSha.slice(0, 7)}). Applied migrations stay (expand-only).` : `**Rollback FAILED. \`${s.releaseBranch}\` still has the release. Fix by hand.**`];
+    if (s.rollbackCommand) {
+      try { sh(s.rollbackCommand, { TAG: tag, MERGE_SHA: mergeSha }); rolledBack = true; } catch (e) { console.error('Rollback failed:', e.message); }
+    }
+    const reasons = [`${tag} failed the post-deploy smoke test (${smoke.detail}).`,
+      rolledBack ? 'Rolled the deployment back with `auto_release.rollback_command`. The release branch still has the merge; fix forward on the default branch.'
+        : s.rollbackCommand ? '**Rollback command FAILED.** Production may be serving a broken release. Roll back by hand.'
+        : '**No automatic rollback is configured (`auto_release.rollback_command`).** Production may be serving a broken release: roll back the deployment by hand, then fix forward.',
+      f.migrations.length && s.migrate ? 'Applied migrations stay (expand-only).' : ''].filter(Boolean);
     upsertIssue(repo, reasons, reasons.map((r) => `- ${r}`).join('\n'));
     process.exitCode = 1;
     await notifyFailure(reasons.join(' '));
@@ -470,7 +473,8 @@ async function main(mode) {
   }
   const current = readVersion(s.versionFile);
   const manual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
-  const dueNow = manual || isReleaseDay(new Date(), s);
+  // A manual run is a dry run unless its "release" box was ticked (MANUAL_RELEASE=true); ticking it also bypasses the weekday rule.
+  const dueNow = manual ? process.env.MANUAL_RELEASE === 'true' : isReleaseDay(new Date(), s);
   const lines = [];
   if (f.aheadBy === 0) {
     lines.push(`Nothing to release: \`${s.defaultBranch}\` has no commits ahead of \`${s.releaseBranch}\`.`);
@@ -478,13 +482,18 @@ async function main(mode) {
     lines.push('**Would NOT release.**', ...reasons.map((r) => `- ${r}`));
   } else {
     const version = nextVersion(current, false);
-    const due = manual ? 'manual run, so the weekly rule is bypassed' : dueNow ? `it's ${s.day || 'a weekday'}, release day` : `not release day (releases go out ${s.day}s)`;
-    lines.push(`**Would ${dueNow ? '' : 'not yet '}release v${version}** (dry run; ${due}) — ${f.aheadBy} commit(s) ahead of \`${s.releaseBranch}\`.`, '', '### Notes (from commit subjects)', ...notesFromSubjects(f.subjects).map((n) => `- ${n}`));
+    const due = manual ? (dueNow ? 'manual run with "release" ticked' : 'manual run without "release" ticked') : dueNow ? `it's ${s.day || 'a weekday'}, release day` : `not release day (releases go out ${s.day}s)`;
+    // Say truthfully what this run does; the first line is decided below once `go` is known.
+    lines.push(`**VERDICT_PLACEHOLDER v${version}** (${due}) — ${f.aheadBy} commit(s) ahead of \`${s.releaseBranch}\`.`, '', '### Notes (from commit subjects)', ...notesFromSubjects(f.subjects).map((n) => `- ${n}`));
     if (f.migrations.length) lines.push('', '### Migrations the release would apply', ...f.migrations.map((m) => `- \`${m}\``));
   }
   const enabled = process.env.RELEASE_ENABLED === 'true';
   const go = shouldRelease({ reasons, aheadBy: f.aheadBy, due: dueNow, enabled });
   if (f.aheadBy > 0 && !reasons.length && !enabled) lines.push('', '_Dry run: set repo variable `RELEASE_ENABLED=true` to let this release for real._');
+  if (go) lines.unshift('# RELEASING FOR REAL', '');
+  else if (f.aheadBy > 0 && !reasons.length) lines.unshift(`# DRY RUN: nothing will be released${manual && enabled ? ' (tick "release" to release)' : ''}`, '');
+  const vi = lines.findIndex((l) => l.includes('VERDICT_PLACEHOLDER'));
+  if (vi >= 0) lines[vi] = lines[vi].replace('VERDICT_PLACEHOLDER', go ? 'Releasing' : dueNow && enabled ? 'Would release' : 'Would not release yet');
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `go=${go}\n`);
   // A real release was due but a gate refused it: tell the owner now, not only via the status issue.
   if (enabled && dueNow && f.aheadBy > 0 && reasons.length && !f.paused) await notifyFailure(`Release not started: ${reasons.join(' ')}`);

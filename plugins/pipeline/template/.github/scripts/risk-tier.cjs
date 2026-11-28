@@ -10,7 +10,12 @@ const { load } = require('./pipeline-config.cjs');
 const TIERS = ['low', 'high'];
 
 // Always high, whatever the config says: the pipeline's own rules and CI.
-const BUILT_IN_HIGH = ['.github/**', '.claude/**', '.claude-plugin/**', '.pipeline.yml', 'AGENTS.md', 'PIPELINE_VERSION'];
+// Includes every file that steers an agent or a session (instructions, autopilot prompt, MCP servers,
+// cloud setup script, the kill-switch script): a PR must not be able to rewrite its own rules and soak-merge.
+const BUILT_IN_HIGH = [
+  '.github/**', '.claude/**', '.claude-plugin/**', '.pipeline.yml', '.pipeline/**', 'AGENTS.md', 'CLAUDE.md', 'PIPELINE_VERSION',
+  '.mcp.json', 'docs/project-instructions.md', 'docs/autopilot-prompt.md', 'bin/autonomy-paused',
+];
 
 // `**` crosses directories, `*` stays within one segment.
 function globToRegExp(glob) {

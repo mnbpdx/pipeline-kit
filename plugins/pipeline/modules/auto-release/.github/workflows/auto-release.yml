@@ -4,7 +4,7 @@ name: Auto-release
 # release gates (kill switch, __DEFAULT_BRANCH__ ahead of __RELEASE_BRANCH__, verify commands on the
 # __DEFAULT_BRANCH__ head). Refusals update the single "Auto-release status" issue (label `human`).
 # It only releases for real when repo variable RELEASE_ENABLED=true (on the weekday set by
-# auto_release.day, or on a manual run): migrations, version-bump PR, __DEFAULT_BRANCH__ -> __RELEASE_BRANCH__,
+# auto_release.day, or on a manual run with the "release" box ticked; unticked = dry run): migrations, version-bump PR, __DEFAULT_BRANCH__ -> __RELEASE_BRANCH__,
 # smoke test, rollback on failure, tag + release, then the optional announce step. Otherwise it is a dry run.
 # Settings: `auto_release` and `release` in .pipeline.yml. Logic: .github/scripts/auto-release.cjs.
 # Needs Settings -> Actions -> "Allow GitHub Actions to create and approve pull requests".
@@ -15,6 +15,11 @@ on:
     - cron: '0 17 * * 1-5'
     - cron: '0 18 * * 1-5'
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Release for real (otherwise this manual run is a dry run)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -73,6 +78,7 @@ jobs:
           RELEASE_WEBHOOK_URL: ${{ secrets.RELEASE_WEBHOOK_URL }} # failure ping (optional)
           # Project secrets the dry run reads (same ones as the release step below).
           RELEASE_ENABLED: ${{ vars.RELEASE_ENABLED }}
+          MANUAL_RELEASE: ${{ inputs.release }}
           CI_RESULT: ${{ steps.verify.outcome }}
       - id: release
         if: steps.final.outputs.go == 'true'

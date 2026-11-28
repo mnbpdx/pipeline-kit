@@ -1,6 +1,6 @@
 # One config for the whole pipeline. Workflows and scripts read it.
 # Keep to simple YAML: key: value, 2-space nested maps, "- item" or [a, b] lists.
-min_pipeline_version: 0.5.1
+min_pipeline_version: 0.6.0
 
 project: my-project
 default_branch: dev        # PRs target this integration branch (the GitHub default branch)
@@ -23,7 +23,8 @@ verify:
   #   DATABASE_URL: postgres://ci:ci@localhost:5432/ci
 
 # Risk tiers. high = a human merges. server = high too, unless it also matches low.
-# Built in and always high: .github/**, .claude/**, .pipeline.yml, AGENTS.md, plugin config.
+# Built in and always high: .github/**, .claude/**, .pipeline.yml, .pipeline/**, AGENTS.md, CLAUDE.md, .mcp.json,
+# docs/project-instructions.md, docs/autopilot-prompt.md, bin/autonomy-paused, plugin config.
 risk:
   high:
     - package.json
@@ -68,4 +69,5 @@ release:
 #   migrate_dry_run_command: ./migrate --dry-run   # runs before anything changes; failure aborts
 #   migrate_command: ./migrate                      # runs before the release merges (secrets come from the workflow env)
 #   blocking_issue_titles: ["Dev migrations failed"]  # an open issue with one of these titles refuses the release
+#   rollback_command: ./rollback       # runs if the smoke test fails (gets TAG, MERGE_SHA). Empty = no automatic rollback, just an alert
 #   announce_format: discord           # discord (embed) or text ({"text": ...}); needs secret RELEASE_WEBHOOK_URL

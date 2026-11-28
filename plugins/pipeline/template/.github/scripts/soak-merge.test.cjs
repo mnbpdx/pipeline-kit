@@ -58,7 +58,7 @@ function fakeGithub({ paused = false, files = ['db/migrations/1.sql'] } = {}) {
       merge: async (a) => { calls.push(['merge', a.pull_number]); },
     },
     checks: { listForRef: 'checks' },
-    repos: { getCommit: async () => ({ data: { commit: { committer: { date: '2026-01-01T00:00:00Z' } } } }) },
+    repos: { getCombinedStatusForRef: async () => ({ data: { statuses: [] } }), getCommit: async () => ({ data: { commit: { committer: { date: '2026-01-01T00:00:00Z' } } } }) },
     actions: { createWorkflowDispatch: async (a) => { calls.push(['dispatch', a.workflow_id, a.ref]); } },
   };
   const paginate = async (fn) => {
@@ -105,4 +105,10 @@ test('run skips non-risk:low PRs without extra API calls', async () => {
   await run({ github, context: ctx, core, config: cfg });
   assert.equal(gets, 0);
   assert.deepEqual(calls, []);
+});
+
+test('a failed commit status (e.g. preview deploy) holds the merge; pending or success does not', () => {
+  assert.match(why({ statuses: [{ state: 'failure' }] }), /commit status failed/);
+  assert.match(why({ statuses: [{ state: 'error' }] }), /commit status failed/);
+  assert.equal(eligible({ ...base(), statuses: [{ state: 'success' }, { state: 'pending' }] }).ok, true);
 });
