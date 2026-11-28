@@ -12,7 +12,7 @@ Web app with a preview URL (Vercel). Non-web repos set `preview: none`: `/test` 
 
 ## Start
 
-1. Install the plugin, pinned to a tag: `/plugin marketplace add mnbpdx/pipeline-kit#v0.1.1` then `/plugin install pipeline@pipeline-kit`. (The `#tag` ref syntax is untested; verify it on first use.)
+1. Install the plugin, pinned to a tag: `/plugin marketplace add mnbpdx/pipeline-kit#v0.1.2` then `/plugin install pipeline@pipeline-kit`. (The `#tag` ref syntax is untested; verify it on first use.)
 2. In the target repo run `/pipeline:init`. It asks a few questions, opens one PR with the template, then walks you through the rest one step at a time with links.
 3. `/pipeline:init --check` any time to verify the setup; `--upgrade` after a new tag.
 
