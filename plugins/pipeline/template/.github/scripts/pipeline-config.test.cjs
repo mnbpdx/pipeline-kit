@@ -34,6 +34,6 @@ test('the shipped .pipeline.yml parses with the fields the tools need', () => {
   assert.equal(c.default_branch, 'dev');
   assert.ok(Array.isArray(c.risk.high) && c.risk.high.length > 0);
   assert.equal(c.risk.max_lines, 200);
-  assert.equal(c.modules.discord_preview, false);
+  assert.equal(c.soak_hours, 48);
   assert.ok(fs.existsSync(path.join(__dirname, '..', '..', 'PIPELINE_VERSION')));
 });

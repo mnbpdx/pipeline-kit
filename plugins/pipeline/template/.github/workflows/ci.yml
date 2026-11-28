@@ -2,7 +2,7 @@ name: CI
 
 # Runs the pipeline's own tests, then the verify commands from .pipeline.yml, on every
 # PR into __DEFAULT_BRANCH__ or __RELEASE_BRANCH__. Private repos on the free plan can't require checks, so
-# /ship, /test and /release refuse to merge unless these are green.
+# soak-merge.yml and agents merge only when these are green.
 on:
   pull_request:
     branches: [__DEFAULT_BRANCH__, __RELEASE_BRANCH__]

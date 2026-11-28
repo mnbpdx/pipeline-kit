@@ -57,16 +57,16 @@ function parse(text) {
 
 const DEFAULTS = {
   default_branch: 'dev', release_branch: 'main', soak_hours: 48,
-  verify: {}, preview: 'none', ui_globs: [],
+  verify: {},
   risk: { high: [], server: [], low: [], max_lines: 200, max_files: 15 },
-  release: {}, modules: {},
+  release: {},
 };
 
 function withDefaults(cfg) {
   return {
     ...DEFAULTS, ...cfg,
     risk: { ...DEFAULTS.risk, ...(cfg.risk || {}) },
-    verify: { ...(cfg.verify || {}) }, release: { ...(cfg.release || {}) }, modules: { ...(cfg.modules || {}) },
+    verify: { ...(cfg.verify || {}) }, release: { ...(cfg.release || {}) },
   };
 }
 
