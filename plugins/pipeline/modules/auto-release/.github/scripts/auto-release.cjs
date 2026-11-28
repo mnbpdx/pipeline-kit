@@ -43,6 +43,7 @@ function settings(cfg = load()) {
     migrateDryRun: a.migrate_dry_run_command || '',
     migrate: a.migrate_command || '',
     announceFormat: a.announce_format || 'discord',
+    blockingIssues: list(a.blocking_issue_titles), // open issues with these titles refuse a release (e.g. a failed dev migration run)
   };
 }
 
@@ -77,10 +78,10 @@ function notesFromSubjects(subjects) {
 }
 
 // Returns the reasons to refuse; empty list means go.
-function refusals({ paused, aheadBy, ciResult, branch = 'dev' }) {
+function refusals({ paused, aheadBy, ciResult, branch = 'dev', blockers = [] }) {
   if (paused) return ['Kill switch is on (`autonomy-paused`).'];
   if (aheadBy === 0) return []; // nothing to release is not a refusal
-  const r = [];
+  const r = blockers.map((t) => `Open issue "${t}" must be resolved first.`);
   if (ciResult !== 'success') r.push(`Verify commands on \`${branch}\` head did not pass (${ciResult || 'not run'}).`);
   return r;
 }
@@ -96,12 +97,20 @@ function gh(args, input) {
 }
 const ghJson = (args, input) => JSON.parse(gh(args, input) || 'null');
 
+// Titles from `auto_release.blocking_issue_titles` that have an open issue (not a PR).
+function blockingIssues(repo, s) {
+  if (!s.blockingIssues.length) return [];
+  const open = ghJson([`repos/${repo}/issues?state=open&per_page=100`]);
+  return s.blockingIssues.filter((t) => open.some((i) => !i.pull_request && i.title === t));
+}
+
 function facts(repo, s) {
   const paused = ghJson([`repos/${repo}/issues?labels=autonomy-paused&state=open&per_page=1`]).length > 0;
   const cmp = ghJson([`repos/${repo}/compare/${s.releaseBranch}...${s.defaultBranch}`]);
   const files = cmp.files || [];
   return {
     paused,
+    blockers: blockingIssues(repo, s),
     aheadBy: cmp.ahead_by,
     subjects: cmp.commits.map((c) => c.commit.message.split('\n')[0]),
     migrations: s.migrationsPath ? files.map((f) => f.filename).filter((f) => f.startsWith(s.migrationsPath)) : [],
@@ -297,6 +306,16 @@ function sh(command, env = {}) {
   execFileSync('bash', ['-c', command], { stdio: 'inherit', env: { ...process.env, ...env } });
 }
 
+// Failure ping to the same webhook as the announcement (RELEASE_WEBHOOK_URL). Never throws.
+async function notifyFailure(text) {
+  const hook = process.env.RELEASE_WEBHOOK_URL;
+  if (!hook) return;
+  const s = settings();
+  const msg = `${s.product.split(',')[0]} release problem: ${text}`.slice(0, 1800);
+  const payload = s.announceFormat === 'text' ? { text: msg } : { content: msg };
+  try { await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); } catch { /* the status issue still has it */ }
+}
+
 async function release() {
   const repo = process.env.GITHUB_REPOSITORY;
   const s = settings();
@@ -307,6 +326,7 @@ async function release() {
     console.log(body);
     upsertIssue(repo, reasons, body);
     process.exitCode = 1;
+    return notifyFailure(reasons.join(' '));
   };
   if (stillPaused(repo)) return refuse(['Kill switch turned on during the run (`autonomy-paused`).']);
   const unsafe = unsafeMigrations(cmp.files || [], (n) => prApproved(repo, n), s.migrationsPath);
@@ -332,6 +352,7 @@ async function release() {
         return refuse(['The migration dry run failed. Nothing was changed or merged. Check the run log.']);
       }
     }
+    if (stillPaused(repo)) return refuse(['Kill switch turned on before the migrations were applied (`autonomy-paused`). Nothing was changed.']);
     console.log('Applying migrations.');
     try {
       sh(s.migrate);
@@ -367,6 +388,7 @@ async function release() {
   }
 
   // 3. Promote the default branch to the release branch.
+  if (stillPaused(repo)) return refuse(['Kill switch turned on before promoting to the release branch (`autonomy-paused`). The version bump is merged on the default branch' + (f.migrations.length && s.migrate ? '; migrations were already applied.' : '.')], 'Release stopped.');
   const promo = post(repo, 'pulls', { title: `Release ${tag}`, head: s.defaultBranch, base: s.releaseBranch, body: `${md}\n\n_Opened and merged by .github/workflows/auto-release.yml._` });
   assign(promo.number);
   mergePr(repo, promo.number, `Release ${tag} (#${promo.number})`);
@@ -388,6 +410,7 @@ async function release() {
     const reasons = [`${tag} failed the post-deploy smoke test (${smoke.detail}).`, rolledBack ? `Reverted the merge on \`${s.releaseBranch}\` (${mergeSha.slice(0, 7)}). Applied migrations stay (expand-only).` : `**Rollback FAILED. \`${s.releaseBranch}\` still has the release. Fix by hand.**`];
     upsertIssue(repo, reasons, reasons.map((r) => `- ${r}`).join('\n'));
     process.exitCode = 1;
+    await notifyFailure(reasons.join(' '));
     return;
   }
 
@@ -423,7 +446,7 @@ function readVersion(file) {
   return file.endsWith('.json') ? JSON.parse(text).version : text.trim();
 }
 
-function main(mode) {
+async function main(mode) {
   if (mode === 'announce') return announce();
   const repo = process.env.GITHUB_REPOSITORY;
   const s = settings();
@@ -439,7 +462,12 @@ function main(mode) {
     return;
   }
   const ciResult = process.env.CI_RESULT || '';
-  const reasons = refusals({ paused: f.paused, aheadBy: f.aheadBy, ciResult, branch: s.defaultBranch });
+  const reasons = refusals({ paused: f.paused, aheadBy: f.aheadBy, ciResult, branch: s.defaultBranch, blockers: f.blockers });
+  // Read-only migration dry run on every run with something to release (not only release day), so a broken
+  // secret or migration history shows up days early. Applies nothing.
+  if (!f.paused && f.aheadBy > 0 && !reasons.length && s.migrateDryRun) {
+    try { sh(s.migrateDryRun); } catch { reasons.push('The migration dry run failed (connection or migration history). Nothing was changed. Check the run log.'); }
+  }
   const current = readVersion(s.versionFile);
   const manual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
   const dueNow = manual || isReleaseDay(new Date(), s);
@@ -458,6 +486,8 @@ function main(mode) {
   const go = shouldRelease({ reasons, aheadBy: f.aheadBy, due: dueNow, enabled });
   if (f.aheadBy > 0 && !reasons.length && !enabled) lines.push('', '_Dry run: set repo variable `RELEASE_ENABLED=true` to let this release for real._');
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `go=${go}\n`);
+  // A real release was due but a gate refused it: tell the owner now, not only via the status issue.
+  if (enabled && dueNow && f.aheadBy > 0 && reasons.length && !f.paused) await notifyFailure(`Release not started: ${reasons.join(' ')}`);
   const body = lines.join('\n');
   console.log(body);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${body}\n`);
@@ -466,4 +496,4 @@ function main(mode) {
 
 if (require.main === module) Promise.resolve(main(process.argv[2])).catch((e) => { console.error(e); process.exit(1); });
 
-module.exports = { settings, parseNoteGroups, writeNotes, deployStateFor, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, hash };
+module.exports = { notifyFailure, settings, parseNoteGroups, writeNotes, deployStateFor, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, hash };

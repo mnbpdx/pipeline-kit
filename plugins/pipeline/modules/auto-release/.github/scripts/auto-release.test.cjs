@@ -127,3 +127,10 @@ test('settings rejects a weekday or zone it cannot use, instead of silently neve
   assert.throws(() => settings(withDefaults({ auto_release: { day: 'Monday' } })), /auto_release.day/);
   assert.throws(() => settings(withDefaults({ auto_release: { timezone: 'Mars/Base' } })));
 });
+
+test('refusals: open blocking issues refuse a release, but not when there is nothing to release', () => {
+  const ok = { paused: false, aheadBy: 3, ciResult: 'success' };
+  assert.deepEqual(refusals({ ...ok, blockers: [] }), []);
+  assert.match(refusals({ ...ok, blockers: ['Dev migrations failed'] })[0], /Dev migrations failed/);
+  assert.deepEqual(refusals({ ...ok, aheadBy: 0, blockers: ['Dev migrations failed'] }), []);
+});
