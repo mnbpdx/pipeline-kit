@@ -4,17 +4,24 @@ name: Soak merge
 # .pipeline.yml). Hold one by converting it to a draft; cancel by closing it. Any open issue
 # or PR labeled autonomy-paused stops it. No model involved; logic + tests in
 # .github/scripts/soak-merge.cjs. Script and config come from the default branch, never a PR.
-# Note: a merge made with GITHUB_TOKEN does not trigger other workflows.
+# A merge made with GITHUB_TOKEN does not trigger other workflows, so after_merge in .pipeline.yml
+# can name one to dispatch (for example applying migrations). Manual run with dry_run logs verdicts only.
 on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Log what would merge without merging'
+        type: boolean
+        default: false
 
 permissions:
   contents: write       # merge
   pull-requests: write  # merge
   issues: write         # kill-switch lookup, timeline, release stale claims
   checks: read
+  actions: write        # dispatch after_merge.dispatch_workflow
 
 concurrency:
   group: soak-merge
@@ -31,7 +38,9 @@ jobs:
             .pipeline.yml
           sparse-checkout-cone-mode: false
       - uses: actions/github-script@v8
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
         with:
           script: |
             const { run } = require('./.github/scripts/soak-merge.cjs');
-            await run({ github, context, core });
+            await run({ github, context, core, dryRun: process.env.DRY_RUN === 'true' });

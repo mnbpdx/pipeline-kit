@@ -1,0 +1,124 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { settings, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, parseNoteGroups, writeNotes } = require('./auto-release.cjs');
+const { withDefaults } = require('./pipeline-config.cjs');
+const PT = 'America/Los_Angeles';
+
+test('zonedHour handles DST', () => {
+  assert.equal(zonedHour(new Date('2026-07-01T17:00:00Z'), PT), 10); // PDT
+  assert.equal(zonedHour(new Date('2026-11-05T18:00:00Z'), PT), 10); // PST
+  assert.equal(zonedHour(new Date('2026-11-05T17:00:00Z'), PT), 9);
+  assert.equal(zonedHour(new Date('2026-11-05T17:00:00Z')), 17); // UTC by default
+});
+
+test('nextVersion', () => {
+  assert.equal(nextVersion('0.19.0', false), '0.19.1');
+  assert.equal(nextVersion('v0.19.3', true), '0.20.0');
+});
+
+test('notesFromSubjects drops merges, release bumps, PR numbers, dupes', () => {
+  assert.deepEqual(
+    notesFromSubjects(['Merge branch x', 'Release v0.19.0', 'Add thing (#12)', 'Add thing', 'Fix bug']),
+    ['Add thing', 'Fix bug'],
+  );
+});
+
+test('refusals', () => {
+  assert.deepEqual(refusals({ paused: false, aheadBy: 0, ciResult: '' }), []);
+  assert.equal(refusals({ paused: true, aheadBy: 3, ciResult: 'success' }).length, 1);
+  assert.equal(refusals({ paused: false, aheadBy: 3, ciResult: 'failure' }).length, 1);
+  assert.deepEqual(refusals({ paused: false, aheadBy: 3, ciResult: 'success' }), []);
+});
+
+test('isReleaseDay follows the configured weekday and zone', () => {
+  const o = { day: 'Mon', timezone: PT };
+  assert.equal(isReleaseDay(new Date('2026-11-09T18:00:00Z'), o), true); // Mon 10am PST
+  assert.equal(isReleaseDay(new Date('2026-11-10T18:00:00Z'), o), false);
+  assert.equal(isReleaseDay(new Date('2026-11-10T03:00:00Z'), o), true); // Mon evening PST
+  assert.equal(isReleaseDay(new Date('2026-11-10T18:00:00Z'), { day: '' }), true); // any weekday
+});
+
+const DIR = 'db/migrations/';
+const mig = (filename, patch, status = 'added') => ({ filename, patch, status });
+
+test('unsafeMigrations allows expand-only SQL, flags the rest', () => {
+  assert.deepEqual(unsafeMigrations([mig('db/migrations/1_a.sql', '+ALTER TABLE t ADD COLUMN c text;\n+CREATE INDEX i ON t(c);'), mig('app/x.ts', '+drop table')], undefined, DIR), []);
+  assert.deepEqual(unsafeMigrations([mig('db/migrations/2_b.sql', '+DROP TABLE t;')]), []); // no migrations_path = guard off
+  assert.equal(unsafeMigrations([mig('db/migrations/2_b.sql', '+ALTER TABLE t DROP COLUMN c;')], undefined, DIR).length, 1);
+  assert.equal(unsafeMigrations([mig('db/migrations/3_c.sql', '+ALTER TABLE t ALTER COLUMN c SET NOT NULL;')], undefined, DIR).length, 1);
+  assert.equal(unsafeMigrations([mig('db/migrations/4_d.sql', '+-- drop table later\n+SELECT 1;')], undefined, DIR).length, 0);
+  assert.equal(unsafeMigrations([mig('db/migrations/1_a.sql', '+x', 'modified')], undefined, DIR).length, 1);
+  assert.equal(unsafeMigrations([mig('db/migrations/5_e.sql', undefined)], undefined, DIR).length, 1);
+});
+
+test('noteGroups falls back when notes are empty; withVersion keeps other JSON keys', () => {
+  const groups = [{ category: 'New', items: ['Did a thing'] }];
+  assert.equal(noteGroups(groups), groups);
+  assert.equal(noteGroups([])[0].items.length, 1);
+  assert.equal(notesMarkdown(groups), '### New\n- Did a thing');
+  assert.equal(withVersion('{"name":"x","version":"0.1.0"}', '0.1.1', true), '{\n  "name": "x",\n  "version": "0.1.1"\n}\n');
+  assert.equal(withVersion('0.1.0\n', '0.1.1', false), '0.1.1\n');
+});
+
+test('parseNoteGroups keeps New/Improved/Fixed order, drops junk, rejects bad replies', () => {
+  const good = 'Here you go: [{"category":"Fixed","items":["A"]},{"category":"New","items":["B"," "]},{"category":"Other","items":["C"]}]';
+  assert.deepEqual(parseNoteGroups(good), [{ category: 'New', items: ['B'] }, { category: 'Fixed', items: ['A'] }]);
+  assert.equal(parseNoteGroups('[]'), null);
+  assert.equal(parseNoteGroups('not json'), null);
+  assert.equal(parseNoteGroups(JSON.stringify([{ category: 'New', items: Array(9).fill('x') }])), null);
+});
+
+test('writeNotes uses the model reply, else commit subjects', async () => {
+  const realFetch = globalThis.fetch;
+  const realKey = process.env.ANTHROPIC_API_KEY;
+  const subjects = ['Add widget (#1)', 'Fix thing'];
+  try {
+    delete process.env.ANTHROPIC_API_KEY;
+    assert.deepEqual(await writeNotes(subjects), [{ category: 'Improved', items: ['Add widget', 'Fix thing'] }]);
+    process.env.ANTHROPIC_API_KEY = 'k';
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: '[{"category":"New","items":["You can add widgets."]}]' }] }) });
+    assert.deepEqual(await writeNotes(subjects, 'Acme, a widget app'), [{ category: 'New', items: ['You can add widgets.'] }]);
+    globalThis.fetch = async () => ({ ok: false, status: 500 });
+    assert.equal((await writeNotes(subjects))[0].category, 'Improved');
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realKey === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = realKey;
+  }
+});
+
+test('shouldRelease needs enabled, due, commits ahead and no refusals', () => {
+  const ok = { reasons: [], aheadBy: 2, due: true, enabled: true };
+  assert.equal(shouldRelease(ok), true);
+  for (const k of [{ enabled: false }, { due: false }, { aheadBy: 0 }, { reasons: ['x'] }]) assert.equal(shouldRelease({ ...ok, ...k }), false);
+});
+
+test('smokeTest waits for a successful deployment, then needs the smoke path to serve 200', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ status: 200 });
+  try {
+    const states = ['pending', 'pending', 'success'];
+    assert.deepEqual(await smokeTest('https://x', async () => states.shift(), { tries: 5, delayMs: 1 }), { ok: true });
+    assert.equal((await smokeTest('https://x', async () => 'failure', { tries: 5, delayMs: 1 })).ok, false);
+    assert.equal((await smokeTest('https://x', async () => 'pending', { tries: 2, delayMs: 1 })).ok, false);
+    globalThis.fetch = async () => ({ status: 500 });
+    assert.equal((await smokeTest('https://x', async () => 'success', { tries: 2, delayMs: 1 })).ok, false);
+  } finally { globalThis.fetch = real; }
+});
+
+test('contract-approved lets an intentional drop through only when the PR is accepted', () => {
+  const drop = mig('db/migrations/6_f.sql', '+-- contract-approved: #860\n+DROP TABLE t;');
+  assert.equal(unsafeMigrations([drop], undefined, DIR).length, 1); // no approver -> refused
+  assert.equal(unsafeMigrations([drop], () => false, DIR).length, 1);
+  assert.deepEqual(unsafeMigrations([drop], (n) => n === 860, DIR), []);
+  assert.equal(unsafeMigrations([drop], (n) => n === 1, DIR).length, 1); // approval for another PR
+  assert.equal(unsafeMigrations([mig('db/migrations/7_g.sql', '+DROP TABLE t;')], () => true, DIR).length, 1); // no marker
+  assert.equal(approvalOf(['x', '-- contract-approved: #12 reason']), 12);
+  assert.equal(approvalOf(['SELECT 1; -- contract-approved: #12']), null); // must be its own comment line
+});
+
+test('settings: kit defaults, then .pipeline.yml values', () => {
+  const d = settings(withDefaults({ project: 'acme' }));
+  assert.deepEqual([d.product, d.day, d.hour, d.timezone, d.prodUrl, d.migrationsPath, d.versionFile], ['acme', 'Mon', 10, 'UTC', '', '', 'package.json']);
+  const s = settings(withDefaults({ project: 'acme', release_branch: 'main', release: { version_file: 'VERSION' }, auto_release: { day: '', hour: 9, timezone: PT, bump_files: [], migrations_path: 'db/' } }));
+  assert.deepEqual([s.day, s.hour, s.timezone, s.versionFile, s.migrationsPath, s.bumpFiles], ['', 9, PT, 'VERSION', 'db/', []]);
+});

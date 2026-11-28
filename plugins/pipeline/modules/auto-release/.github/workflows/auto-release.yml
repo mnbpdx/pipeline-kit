@@ -1,0 +1,88 @@
+name: Auto-release
+
+# OPTIONAL module (modules/auto-release in the kit). Hands-off releases: on schedule it checks the
+# release gates (kill switch, __DEFAULT_BRANCH__ ahead of __RELEASE_BRANCH__, verify commands on the
+# __DEFAULT_BRANCH__ head). Refusals update the single "Auto-release status" issue (label `human`).
+# It only releases for real when repo variable RELEASE_ENABLED=true (on the weekday set by
+# auto_release.day, or on a manual run): migrations, version-bump PR, __DEFAULT_BRANCH__ -> __RELEASE_BRANCH__,
+# smoke test, rollback on failure, tag + release, then the optional announce step. Otherwise it is a dry run.
+# Settings: `auto_release` and `release` in .pipeline.yml. Logic: .github/scripts/auto-release.cjs.
+# Needs Settings -> Actions -> "Allow GitHub Actions to create and approve pull requests".
+# Schedule: the script skips runs whose local hour is not auto_release.hour in auto_release.timezone.
+# Keep two crons so both DST offsets are covered (here 10:00 America/Los_Angeles = 17:00 / 18:00 UTC).
+on:
+  schedule:
+    - cron: '0 17 * * 1-5'
+    - cron: '0 18 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  deployments: read
+
+concurrency:
+  group: auto-release
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: __DEFAULT_BRANCH__
+          fetch-depth: 0 # rollback needs merge-commit parents
+      - id: pre
+        run: node .github/scripts/auto-release.cjs pre
+      # --- Project setup: same as ci.yml. Edit for your stack. Default is Node. ---
+      - if: steps.pre.outputs.needs_ci == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: steps.pre.outputs.needs_ci == 'true'
+        run: |
+          if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi
+      # --- End project setup ---
+      - name: Verify env (verify.env from .pipeline.yml)
+        if: steps.pre.outputs.needs_ci == 'true'
+        run: |
+          node -e "const e=require('./.github/scripts/pipeline-config.cjs').load().verify.env||{};require('fs').appendFileSync(process.env.GITHUB_ENV,Object.entries(e).map(([k,v])=>k+'='+v+'\\n').join(''))"
+      - id: verify
+        name: Verify (lint, build, test from .pipeline.yml)
+        if: steps.pre.outputs.needs_ci == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          for step in lint build test; do
+            cmd="$(node .github/scripts/pipeline-config.cjs "verify.$step")"
+            if [ -n "$cmd" ]; then
+              echo "::group::$step: $cmd"
+              bash -c "$cmd"
+              echo "::endgroup::"
+            fi
+          done
+      - id: final
+        run: node .github/scripts/auto-release.cjs final
+        env:
+          RELEASE_ENABLED: ${{ vars.RELEASE_ENABLED }}
+          CI_RESULT: ${{ steps.verify.outcome }}
+      # --- Project tooling for auto_release.migrate_command etc. (for example install a CLI). ---
+      # --- End project tooling ---
+      - id: release
+        if: steps.final.outputs.go == 'true'
+        run: node .github/scripts/auto-release.cjs release
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # release notes (optional; falls back to commit subjects)
+          # --- Project secrets: whatever migrate_command / bump_command read from the environment. ---
+          # --- End project secrets ---
+      - name: Announce (optional webhook)
+        if: steps.release.outputs.tag != ''
+        run: node .github/scripts/auto-release.cjs announce
+        env:
+          RELEASE_WEBHOOK_URL: ${{ secrets.RELEASE_WEBHOOK_URL }} # optional; unset = no announcement
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_URL: ${{ steps.release.outputs.url }}
+          RELEASE_NOTES_FILE: ${{ steps.release.outputs.notes_file }}

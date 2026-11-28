@@ -34,4 +34,4 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 
 ## Releases
 
-Only when the owner asks. Bump `release.version_file`, write plain-English notes (New / Improved / Fixed) to `release.notes_file`, merge that PR, then open `__DEFAULT_BRANCH__` -> `__RELEASE_BRANCH__` and merge it when CI is green. `release.yml` creates the tag and GitHub release.
+Only when the owner asks. Bump `release.version_file`, write plain-English notes (New / Improved / Fixed) to `release.notes_file`, merge that PR, then open `__DEFAULT_BRANCH__` -> `__RELEASE_BRANCH__` and merge it when CI is green. `release.yml` creates the tag and GitHub release. If the auto-release module is installed it stays a dry run until the owner sets `RELEASE_ENABLED=true`; never set it yourself.

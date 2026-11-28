@@ -60,6 +60,8 @@ const DEFAULTS = {
   verify: {},
   risk: { high: [], server: [], low: [], max_lines: 200, max_files: 15 },
   release: {},
+  after_merge: {},
+  auto_release: {},
 };
 
 function withDefaults(cfg) {
@@ -67,6 +69,7 @@ function withDefaults(cfg) {
     ...DEFAULTS, ...cfg,
     risk: { ...DEFAULTS.risk, ...(cfg.risk || {}) },
     verify: { ...(cfg.verify || {}) }, release: { ...(cfg.release || {}) },
+    after_merge: { ...(cfg.after_merge || {}) }, auto_release: { ...(cfg.auto_release || {}) },
   };
 }
 

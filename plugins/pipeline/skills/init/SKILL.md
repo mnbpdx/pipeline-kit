@@ -34,11 +34,14 @@ https://vercel.com/new: import the repo, production branch = release branch. If 
 ## 8. Project instructions and optional schedule
 Paste everything below the `---` in `docs/project-instructions.md` into the Claude Project settings (link its settings page). Optional: `/schedule` a weekday run whose prompt starts with `bin/autonomy-paused`, then "plan the clearest open issue" or "build one planned issue" per `AGENTS.md`.
 
-## 9. Smoke test
+## 9. Optional: auto-release
+Only if the owner wants hands-off releases (not the default). Copy `${CLAUDE_PLUGIN_ROOT}/modules/auto-release/.github/` into the repo (same placeholder fill as step 2; its two crons mean 10:00 in `auto_release.timezone`, so adjust them), fill the `auto_release` block in `.pipeline.yml` (every key is optional; `release.version_file` is what it bumps), add any migration CLI install under the workflow's "Project tooling" and secrets under "Project secrets", and optional secrets `ANTHROPIC_API_KEY` (release notes) and `RELEASE_WEBHOOK_URL` (announcement): https://github.com/OWNER/REPO/settings/secrets/actions. Owner enables "Allow GitHub Actions to create and approve pull requests" at https://github.com/OWNER/REPO/settings/actions. It stays a dry run until the owner sets repo variable `RELEASE_ENABLED=true` at https://github.com/OWNER/REPO/settings/variables/actions. Verify: Actions -> Auto-release -> Run workflow, then read the "Auto-release status" issue or the run summary.
+
+## 10. Smoke test
 Run `--check`, open a trivial docs PR, confirm `ci` passes and `risk:low` applies, and that `soak-merge` (Actions -> Soak merge -> Run workflow) logs it as still soaking. Close it.
 
 ## `--check`
-Report OK / FIX per item: `.pipeline.yml` parses (`node .github/scripts/pipeline-config.cjs`), `PIPELINE_VERSION` >= `min_pipeline_version`, `node --test .github/scripts/*.test.cjs` passes, all labels exist, kill-switch issue is open and `bin/autonomy-paused` prints `running`, GitHub default branch matches `default_branch`, required checks on the integration branch (or the AGENTS fallback, if unavailable), workflows `ci`, `risk`, `soak-merge` (and `release`) exist with no config-related failures, no `__DEFAULT_BRANCH__` placeholders remain.
+Report OK / FIX per item: `.pipeline.yml` parses (`node .github/scripts/pipeline-config.cjs`), `PIPELINE_VERSION` >= `min_pipeline_version`, `node --test .github/scripts/*.test.cjs` passes, all labels exist, kill-switch issue is open and `bin/autonomy-paused` prints `running`, GitHub default branch matches `default_branch`, required checks on the integration branch (or the AGENTS fallback, if unavailable), workflows `ci`, `risk`, `soak-merge` (and `release`, and `auto-release` if adopted) exist with no config-related failures, no `__DEFAULT_BRANCH__` placeholders remain.
 
 ## `--upgrade`
 Diff each copied template file (workflows, scripts, PR template, `bin/`, `labels.yml`) against the new tag, list the changes in plain English, flag behavior changes, and open one PR applying them with placeholders filled. Never overwrite `.pipeline.yml`, `AGENTS.md` or `docs/*`; show what changed upstream and let the owner pick. Update `PIPELINE_VERSION`. The owner merges.

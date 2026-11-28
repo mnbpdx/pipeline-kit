@@ -14,4 +14,9 @@ jobs:
         with:
           node-version: 22
       - run: node --test plugins/pipeline/template/.github/scripts/*.test.cjs
+      - name: Auto-release module tests (run beside the template scripts they depend on)
+        run: |
+          mkdir "$RUNNER_TEMP/mod"
+          cp plugins/pipeline/template/.github/scripts/pipeline-config.cjs plugins/pipeline/modules/auto-release/.github/scripts/* "$RUNNER_TEMP/mod/"
+          node --test "$RUNNER_TEMP/mod"/*.test.cjs
       - run: node scripts/check-kit.mjs

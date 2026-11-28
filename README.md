@@ -9,6 +9,7 @@ A small issue -> PR -> soak -> merge -> release pipeline for repos worked in Cla
   - `AGENTS.md`: the rules (one page). Everything else defers to it.
   - Workflows: `ci` (your verify commands), `risk` (labels PRs `risk:low`/`risk:high`), `soak-merge` (merges green `risk:low` PRs after the soak), `release` (tag and GitHub release, since cloud tokens can't).
   - `.pipeline.yml` (the one config), `labels.yml`, PR and issue templates, `bin/autonomy-paused` (kill switch), `docs/project-instructions.md`.
+- **`plugins/pipeline/modules/auto-release/`**, optional, copied only when asked: scheduled gates, then (only with repo variable `RELEASE_ENABLED=true`) migrations, a version-bump PR, release-branch promotion, smoke test with rollback, tag and release, plus an optional webhook announcement. Configured by `auto_release` in `.pipeline.yml`.
 - Planning, building, reviewing and fixing CI are plain prompts following `AGENTS.md`, using the built-in `/code-review` and cloud auto-fix. No skills.
 
 ## Start
@@ -26,8 +27,8 @@ Tags and releases come from `release.yml` (Settings -> Actions -> General -> Wor
 
 ## Left out on purpose
 
-Worktrees, personal QA branches, `/loop` tabs, terminal dashboards, lanes, auto-release, `blocked` auto-unblocking, an autopilot prompt, Discord and migration modules, and anything app-specific.
+Worktrees, personal QA branches, `/loop` tabs, terminal dashboards, lanes, `blocked` auto-unblocking, an autopilot prompt, and anything app-specific. Auto-release is a module you opt into, off until `RELEASE_ENABLED=true`.
 
 ## Develop
 
-`node --test plugins/pipeline/template/.github/scripts/*.test.cjs` and `node scripts/check-kit.mjs`.
+`node --test plugins/pipeline/template/.github/scripts/*.test.cjs` and `node scripts/check-kit.mjs`. The module's tests need the template's `pipeline-config.cjs` beside them (see `ci.yml`).
