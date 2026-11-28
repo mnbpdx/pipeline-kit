@@ -2,6 +2,8 @@
 
 A small idea-to-production pipeline for repos worked in Claude Projects (cloud sessions): issue -> plan -> PR -> soak -> merge -> release, with a risk tier deciding what a human must look at.
 
+Overview of the whole flow, roles and guardrails: [docs/overview.md](docs/overview.md).
+
 - **`plugins/pipeline`**: the skills. `init`, `backlog`, `implement`, `ship`, `test`, `release`, and the optional `improve`.
 - **`plugins/pipeline/template/`**: what `init` copies into a repo: CI, risk labeling, unblock-issues and release workflows, the kill-switch script, PR template and issue forms, labels, an `AGENTS.md` skeleton, and autopilot and project-instructions prompts.
 - **`.pipeline.yml`** (in the template): the one config. Branches, soak hours, verify commands, preview kind, UI globs, risk globs, release files, optional modules.
