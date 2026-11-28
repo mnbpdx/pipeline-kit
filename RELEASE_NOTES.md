@@ -1,7 +1,11 @@
 ### Added
-- `after_merge` in `.pipeline.yml`: soak-merge can dispatch another workflow after it merges a PR (optionally only when the PR touched given paths). A merge made with the default token fires no push event, so a project that applies database migrations on merge needs this.
-- `soak-merge.yml` has a manual `dry_run` input that logs what would merge (and which claims would be released) without doing it.
-- Optional auto-release module (`plugins/pipeline/modules/auto-release`): scheduled gate checks, a dry-run status issue, and, only when repo variable `RELEASE_ENABLED=true`, an expand-only migration guard, optional migrate commands, a version-bump PR, release-branch promotion, an optional smoke test with rollback, tag and release, and a separate optional webhook announcement. Configured by `auto_release` in `.pipeline.yml`; off by default.
+- `AGENTS.md` and `docs/project-instructions.md` templates are split into a kit-managed core block (between `<!-- pipeline-kit:core begin X -->` / `end` markers) and a project section the repo owns.
+- `init --upgrade` rewrites only the core blocks (via `plugins/pipeline/scripts/core-block.cjs apply`), never the project section; `init --check` reports core drift (`check`: current, outdated, edited, no-markers) without changing anything.
+- New core rules: avoid manual steps (one clear step with links, never buried), only an explicit "merge" is approval, memory holds facts and never rules, PR/issue refs as markdown links, notifications reach the owner, resolve finished threads.
+
+- `kit-upgrade.yml` workflow (weekly): when the kit tags a newer release, opens a PR applying the new core blocks, listing any other template files that changed. Owner merges.
+- Optional autopilot module (`modules/autopilot/docs/autopilot-prompt.md`): core block (kill switch, decision cards, autofix, caps, report, resolve) plus a project section for schedule and jobs.
+- `.pipeline.yml` `external:` block names the settings outside git (cloud setup script, network hosts, secret names, schedule); `init --check` lists and verifies them.
 
 ### Upgrading
-- Take the new `soak-merge.yml` (adds `actions: write`), `soak-merge.cjs` and `pipeline-config.cjs`. Nothing changes unless you set `after_merge` or the module.
+- Wrap the kit-owned text in your `AGENTS.md` and `docs/project-instructions.md` in the core markers (keep your own rules below the end marker), then run `init --upgrade`. Anything you edited inside the core moves to the project section.
