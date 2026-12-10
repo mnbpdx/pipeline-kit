@@ -1,6 +1,6 @@
 {
   "name": "pipeline",
-  "version": "0.7.2",
-  "description": "Coolify-first issue-to-release pipeline: init (--check, --upgrade) plus test, preview, improve, release, manual and remember skills. Configured by .pipeline.yml.",
+  "version": "0.8.0",
+  "description": "Coolify-first issue-to-release pipeline: init (--check, --upgrade) plus test, preview, improve, release, manual and remember skills. Optional modules: auto-release, autopilot, coolify, notify, feedback. Configured by .pipeline.yml.",
   "author": { "name": "mnbpdx" }
 }

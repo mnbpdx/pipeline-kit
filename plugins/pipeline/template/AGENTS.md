@@ -1,4 +1,4 @@
-<!-- pipeline-kit:core begin 0.7.2 -->
+<!-- pipeline-kit:core begin 0.8.0 -->
 <!-- Managed by pipeline-kit: `init --upgrade` rewrites only this block. Put project rules below the end marker. -->
 > Rules only; keep additions short. Settings live in `.pipeline.yml`. Label meanings live in `.github/labels.yml`.
 
@@ -34,6 +34,7 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 - **Skip** issues labeled `icebox`, `epic`, `human`, `in-progress` (and `planned` when planning).
 - `human`: waiting on the owner. Question in the latest comment, to-dos as a checklist in the body. Only the owner's explicit word removes it.
 - **Bugs need a repro or a certain cause.** Otherwise label `icebox` and say what was tried.
+- `feedback`: filed from the app's feedback form. Download each screenshot link in the body (`curl -sSL -o /tmp/shot-1.jpg '<url>'`) and look at it before planning or fixing.
 
 ## Risk and merging
 
