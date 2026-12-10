@@ -18,8 +18,12 @@ A small issue -> PR -> soak -> merge -> release pipeline for repos worked in Cla
 
 ## Start
 
-1. `/plugin marketplace add mnbpdx/pipeline-kit` then `/plugin install pipeline@pipeline-kit` (pinning a tag with `#vX.Y.Z` is untested; verify on first use).
-2. In the target repo run `/pipeline:init`. `--check` verifies; `--upgrade` follows a new tag (core blocks via `plugins/pipeline/scripts/core-block.cjs`, which also runs standalone: `check` reports drift, `apply` rewrites).
+To adopt the kit, tell a Claude Project thread for the target repo one line: **"Adopt mnbpdx/pipeline-kit: read its README and follow Start."** That thread (or you, in a terminal):
+
+1. Gets the `init` skill. In a session that doesn't have the plugin yet (a new project's cloud thread), clone this repo (if the clone is refused, attach it with `add_repo`) and follow `plugins/pipeline/skills/init/SKILL.md`, reading `${CLAUDE_PLUGIN_ROOT}` as `<clone>/plugins/pipeline`. With the plugin installed (`init` step 6), run `/pipeline:init`.
+2. Works through `init` with the owner, one step per message. It covers new and existing repos, and `docs/new-project.md` is its checklist for everything outside git.
+
+Afterwards `--check` verifies and `--upgrade` follows a new tag (core blocks via `plugins/pipeline/scripts/core-block.cjs`, which also runs standalone: `check` reports drift, `apply` rewrites).
 
 ## Guardrails
 
