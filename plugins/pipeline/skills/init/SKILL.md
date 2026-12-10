@@ -10,7 +10,7 @@ Walk the owner through setup. **One step per message**, each with a **direct lin
 **Existing repo or app:** run each step's verify first and skip what's already done. Keep the repo's own rules in the project sections, and keep its working Dockerfile, migrations and deploy setup over `modules/coolify/` unless the module is clearly better (compare them and say which you kept). When the kit gets something wrong or lacks it, fix it in the kit (a PR to mnbpdx/pipeline-kit), not in the repo's copy.
 
 ## 0. Questions (one per message)
-Repo (`owner/name`; empty private repo at https://github.com/new if needed). Integration branch (default `dev`) and release branch (default `main`, empty = no release flow). Verify commands (detect from `package.json`, `Makefile`, `pyproject.toml`..., confirm). Web app? Then its subdomain on the owner's Coolify server (`<app>.<domain>`) and whether it needs a database. The full list of outside-git steps is the kit's `docs/new-project.md`; keep it open as the checklist.
+Repo (`owner/name`; empty private repo at https://github.com/new if needed). Integration branch (default `dev`) and release branch (default `main`, empty = no release flow). Verify commands (detect from `package.json`, `Makefile`, `pyproject.toml`..., confirm). Web app? Then its subdomain on the owner's Coolify server (`<app>.<domain>`), whether it needs a database, and whether people other than the developer will use it (then recommend in-app feedback, step 11). The full list of outside-git steps is the kit's `docs/new-project.md`; keep it open as the checklist.
 
 ## 1. Branches
 Create the integration branch from the release branch via REST (empty repo: initial commit first). Owner sets it as the GitHub default: https://github.com/OWNER/REPO/settings/branches. Verify: `gh api repos/OWNER/REPO --jq .default_branch`.
@@ -42,7 +42,10 @@ Only if the owner wants hands-off releases (not the default). Copy `${CLAUDE_PLU
 ## 10. Optional: autopilot
 Only if the owner wants scheduled runs. Copy `${CLAUDE_PLUGIN_ROOT}/modules/autopilot/docs/autopilot-prompt.md` to `docs/autopilot-prompt.md` (placeholders filled), write the project section (schedule, caps, ordered jobs). Schedule it with `/schedule` so the task reads that file from the integration branch each run, and record the cron under `external.schedule` in `.pipeline.yml`.
 
-## 11. Smoke test
+## 11. Recommended: in-app feedback
+For a web app that people other than the developer use, recommend the feedback module: testers report from the screen they're on and it lands as a labeled issue, which is how most work enters the pipeline. Ask once; skip it if the owner says no. Follow `${CLAUDE_PLUGIN_ROOT}/modules/feedback/README.md` § Add it to an app. Build the form to match the app's existing UI; the README lists what has worked, not a design to copy. The owner creates the issue token (link in the README); type the secrets into Coolify only through the owner. Verify with its § Check.
+
+## 12. Smoke test
 Run `--check`, open a trivial docs PR, confirm `ci` passes and `risk:low` applies, and that `soak-merge` (Actions -> Soak merge -> Run workflow) logs it as still soaking. Close it. Then take one small real issue end to end (plan, PR, preview, soak-merge) and, with a release branch, one release with the owner's go.
 
 ## `--check`

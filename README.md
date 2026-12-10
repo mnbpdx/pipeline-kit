@@ -13,6 +13,7 @@ A small issue -> PR -> soak -> merge -> release pipeline for repos worked in Cla
 - **`plugins/pipeline/modules/autopilot/`**, optional: a scheduled-run prompt (core block + your job list). `kit-upgrade.yml` (template) opens the upgrade PR when the kit tags a release; `kit_pin` in `.pipeline.yml` holds a repo on one release line.
 - **`plugins/pipeline/modules/coolify/`**, optional: a Next.js standalone `Dockerfile`, `scripts/migrate.mjs` (plain Postgres, runs at container start) and a local Postgres `docker-compose.yml`.
 - **`plugins/pipeline/modules/notify/`**, optional: `bin/notify-preview`, a chat ping when a PR's preview is ready (`PREVIEW_WEBHOOK_URL`).
+- **`plugins/pipeline/modules/feedback/`**, optional, recommended for any app with testers: an in-app "Send feedback" form files a GitHub issue with screenshots and the right labels. The kit owns the plumbing (`lib/feedback.mjs`, a Postgres migration); the app builds the form in its own style. Setup in [its README](plugins/pipeline/modules/feedback/README.md).
 - **[`docs/new-project.md`](docs/new-project.md)**: every step that lives outside git (Coolify app, database, previews, backups, secrets, Claude Project, cloud environment, autopilot).
 - Planning, building, reviewing and fixing CI are plain prompts following `AGENTS.md`, using the built-in `/code-review` and cloud auto-fix.
 
@@ -39,4 +40,4 @@ Worktrees, personal QA branches, `/loop` tabs, terminal dashboards, lanes, `bloc
 
 ## Develop
 
-`node --test plugins/pipeline/template/.github/scripts/*.test.cjs plugins/pipeline/scripts/*.test.cjs` and `node scripts/check-kit.mjs`. The module's tests need the template's `pipeline-config.cjs` beside them (see `ci.yml`).
+`node --test plugins/pipeline/template/.github/scripts/*.test.cjs plugins/pipeline/scripts/*.test.cjs plugins/pipeline/modules/feedback/lib/*.test.mjs` and `node scripts/check-kit.mjs`. The module's tests need the template's `pipeline-config.cjs` beside them (see `ci.yml`).

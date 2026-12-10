@@ -23,6 +23,7 @@ Optional modules to copy first: `modules/coolify/` (a `Dockerfile` for Next.js s
 - [ ] **Backups:** nightly dump of both databases to the shared S3-compatible bucket (Cloudflare R2), 7 days local, 30 days remote. Then a **restore drill**: restore last night's prod backup into a throwaway Postgres resource, check row counts, delete the throwaway (leave "delete backups" unchecked).
 - [ ] **Scheduled jobs** (cron-like work): a Coolify scheduled task on the app container, never a GitHub cron.
 - [ ] Verify: a push to `dev` deploys to the dev URL, and a PR gets a preview at its `pr-<n>` URL.
+- [ ] Recommended **in-app feedback** (`modules/feedback/`): the form, its migration, labels and three secrets, per [its README](../plugins/pipeline/modules/feedback/README.md).
 
 ## 3. GitHub secrets and variables
 
