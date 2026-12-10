@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# pipeline-kit notify module. Usage: bin/notify-preview <pr-number> "<short feature name>"
+# Posts "<project> preview ready for #N (feature): <url>" to the chat webhook in $PREVIEW_WEBHOOK_URL
+# (a cloud environment secret). The URL comes from deploy.preview_url in .pipeline.yml.
+# Discord by default; PREVIEW_WEBHOOK_FORMAT=text sends {"text": ...} (Slack and most others).
+# Skips silently (exit 0) when the secret or the preview URL is missing. Never prints the webhook.
+set -euo pipefail
+n="${1:?PR number}"; feature="${2:?short feature name}"
+[ -n "${PREVIEW_WEBHOOK_URL:-}" ] || { echo "no PREVIEW_WEBHOOK_URL; skipped"; exit 0; }
+cfg() { node .github/scripts/pipeline-config.cjs "$1"; }
+tpl="$(cfg deploy.preview_url)"
+[ -n "$tpl" ] || { echo "no deploy.preview_url; skipped"; exit 0; }
+url="${tpl//\{n\}/$n}"
+project="$(cfg project)"
+msg="${project:+$project }preview ready for #$n ($feature): $url"
+key=content; [ "${PREVIEW_WEBHOOK_FORMAT:-discord}" = text ] && key=text
+body="$(MSG="$msg" KEY="$key" node -e 'process.stdout.write(JSON.stringify({[process.env.KEY]: process.env.MSG}))')"
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$PREVIEW_WEBHOOK_URL" -H 'Content-Type: application/json' -d "$body"

@@ -43,3 +43,10 @@ jobs:
               echo "::endgroup::"
             fi
           done
+      - name: Docker build (verify.docker, when a Dockerfile exists)
+        run: |
+          if [ "$(node .github/scripts/pipeline-config.cjs verify.docker)" = true ] && [ -f Dockerfile ]; then
+            docker build -t ci-image .
+          else
+            echo "skipped"
+          fi

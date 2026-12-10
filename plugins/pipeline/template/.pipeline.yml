@@ -1,12 +1,25 @@
 # One config for the whole pipeline. Workflows and scripts read it.
 # Keep to simple YAML: key: value, 2-space nested maps, "- item" or [a, b] lists.
-min_pipeline_version: 0.6.0
+min_pipeline_version: 0.7.0
 
 project: my-project
 default_branch: dev        # PRs target this integration branch (the GitHub default branch)
 release_branch: main       # release PR merges default_branch into this; leave empty for no release flow
 kill_switch_issue: 0       # number of the always-open issue init creates; label any open issue autonomy-paused to pause
 soak_hours: 48             # how long a green risk:low PR waits before soak-merge.yml merges it
+# kit_pin: "0.7"           # optional: kit-upgrade.yml only offers releases on this line (0.7.x); quote it
+
+# Where the app runs. The kit is Coolify-first: Coolify deploys release_branch to prod and default_branch
+# to dev on every push, and builds a preview per PR. Server address and credentials live in Coolify and
+# in secrets, never here. See docs/new-project.md in the kit. Delete the block for a repo with no app.
+deploy:
+  target: coolify                                # coolify | other (any host; then fill only what applies)
+  prod_url: https://myapp.example.com
+  dev_url: https://dev.myapp.example.com
+  preview_url: https://pr-{n}.myapp.example.com  # Coolify's preview URL template, with {n} for the PR number
+  health_path: /                                 # returns 200 when the app is up
+  version_path: /version.json                    # public; its body contains release.version_file's version
+  migrations: on-start                           # on-start (container runs them before serving) | none
 
 # Optional: after soak-merge merges a PR, dispatch another workflow (a merge made with the
 # default token fires no push event). Example: apply database migrations to a dev database.
@@ -19,6 +32,7 @@ verify:
   lint: npm run lint
   build: npm run build
   test: npm test
+  docker: true                  # also `docker build .` when a Dockerfile exists (Coolify builds it; catch failures in CI)
   # env:                        # optional placeholders exported before the commands run
   #   DATABASE_URL: postgres://ci:ci@localhost:5432/ci
 
@@ -48,7 +62,7 @@ release:
 # `init --check` can list and verify them; secret NAMES only, never values. All keys optional.
 # external:
 #   cloud_setup_script: .pipeline/cloud-setup.sh   # in the repo; the environment's setup script just runs it
-#   cloud_network: [api.example.com]               # hosts the cloud environment must allow
+#   cloud_network: ["*.example.com"]              # hosts the cloud environment must allow (your Coolify apps' domain)
 #   cloud_secrets: [EXAMPLE_API_KEY]               # environment variable names it must define
 #   schedule: "CRON_TZ=America/Los_Angeles 7 10,14 * * 1-5"   # the autopilot's scheduled task
 
@@ -61,13 +75,17 @@ release:
 #   hour: 10                           # local hour the scheduled run acts on (match the workflow crons)
 #   timezone: America/Los_Angeles      # default UTC
 #   assignee: octocat                  # assigned to the release PRs
-#   prod_url: https://example.com      # set to smoke-test the deploy (needs GitHub deployment statuses) and roll back on failure
-#   smoke_path: /login                 # a path that returns 200 when the deploy is healthy; default /
+#   prod_url: https://example.com      # default: deploy.prod_url. Set = smoke-test the deploy after the release merge
+#   smoke_path: /login                 # a path that returns 200 when the deploy is healthy; default: deploy.health_path, else /
+#   version_path: /version.json        # default: deploy.version_path. Set = wait until it shows the new version
+#                                      # (Coolify posts no GitHub deployment statuses); empty = wait on those statuses
+#   deploy_timeout_minutes: 20         # how long to wait for the new version to go live
 #   bump_command: node scripts/bump.mjs     # replaces the default bump; gets VERSION, TAG, DATE, NOTES_JSON_FILE, NOTES_MD
 #   bump_files: [package.json, CHANGELOG.md]  # files committed by the bump; default: release.version_file
 #   migrations_path: db/migrations/    # added files here must be expand-only (no drop/rename/NOT NULL) or the release refuses
-#   migrate_dry_run_command: ./migrate --dry-run   # runs before anything changes; failure aborts
-#   migrate_command: ./migrate                      # runs before the release merges (secrets come from the workflow env)
+#   migrate_dry_run_command: ./migrate --dry-run   # only for deploy.migrations: none. With on-start (Coolify) leave both
+#   migrate_command: ./migrate                      # empty: the new container migrates prod before it serves
 #   blocking_issue_titles: ["Dev migrations failed"]  # an open issue with one of these titles refuses the release
 #   rollback_command: ./rollback       # runs if the smoke test fails (gets TAG, MERGE_SHA). Empty = no automatic rollback, just an alert
+#                                      # (Coolify keeps the old container when a build fails; roll back in its Rollback tab)
 #   announce_format: discord           # discord (embed) or text ({"text": ...}); needs secret RELEASE_WEBHOOK_URL

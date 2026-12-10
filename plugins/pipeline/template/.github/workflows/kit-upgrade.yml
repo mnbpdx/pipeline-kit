@@ -7,6 +7,8 @@ name: Kit upgrade
 # AGENTS.md is risk:high, so the owner merges. A PR opened with the default token doesn't start CI; to get
 # checks on it, add a personal access token as secret PIPELINE_BOT_TOKEN. Needs "Allow GitHub Actions to
 # create and approve pull requests" in Settings -> Actions.
+# Hold a repo on a line of releases with `kit_pin` in .pipeline.yml (e.g. kit_pin: "0.6" takes 0.6.x only);
+# a newer release outside the pin is logged and skipped.
 on:
   schedule:
     - cron: '23 9 * * 1'
@@ -38,6 +40,8 @@ jobs:
           if [ "$cur" = "$new" ] || [ "$(printf '%s\n%s\n' "$cur" "$new" | sort -V | tail -1)" != "$new" ]; then
             echo "up to date ($cur)"; exit 0
           fi
+          pin="$(node .github/scripts/pipeline-config.cjs kit_pin)"
+          case "$new" in "$pin"|"$pin".*) ;; *) [ -z "$pin" ] || { echo "kit_pin $pin holds this repo; skipping $new"; exit 0; } ;; esac
           branch="kit-upgrade/$new"
           if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then echo "$branch already open"; exit 0; fi
           git clone --quiet --branch "$tag" "https://github.com/$KIT_REPO" "$RUNNER_TEMP/kit"

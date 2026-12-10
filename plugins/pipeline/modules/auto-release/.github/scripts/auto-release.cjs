@@ -34,8 +34,11 @@ function settings(cfg = load()) {
     day: a.day === undefined ? 'Mon' : a.day, // '' = any weekday
     hour: a.hour === undefined || a.hour === '' ? 10 : Number(a.hour),
     timezone: a.timezone || 'UTC',
-    prodUrl: a.prod_url || '',
-    smokePath: a.smoke_path || '/',
+    prodUrl: a.prod_url || (cfg.deploy || {}).prod_url || '',
+    smokePath: a.smoke_path || (cfg.deploy || {}).health_path || '/',
+    // Hosts that post no GitHub deployment statuses (Coolify): poll this path until its body shows the new version.
+    versionPath: a.version_path || (cfg.deploy || {}).version_path || '',
+    deployTimeoutMinutes: Number(a.deploy_timeout_minutes || 20),
     assignee: a.assignee || process.env.RELEASE_ASSIGNEE || '',
     bumpCommand: a.bump_command || '',
     bumpFiles: list(a.bump_files),
@@ -258,27 +261,35 @@ function shouldRelease({ reasons, aheadBy, due, enabled }) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Check the deployment status GitHub records for the merge commit (Vercel and similar post
-// these), then that the smoke path serves 200. deployState() returns
-// 'success' | 'failure' | 'pending'.
-async function smokeTest(base, deployState, { tries = 40, delayMs = 15000, path = '/login' } = {}) {
+// Wait for the new deploy, then check that the smoke path serves 200. deployState() returns
+// 'success' | 'failure' | 'pending': from GitHub deployment statuses (hosts that post them) or
+// from versionDeployed() (hosts that don't, like Coolify).
+async function smokeTest(base, deployState, { tries = 80, delayMs = 15000, path = '/login' } = {}) {
   let last = 'no response';
   for (let i = 0; i < tries; i++) {
     try {
       const state = await deployState();
-      if (state === 'failure') return { ok: false, detail: 'Vercel deployment failed' };
+      if (state === 'failure') return { ok: false, detail: 'the deployment failed' };
       if (state === 'success') {
         const res = await fetch(`${base}${path}`, { redirect: 'manual' });
         if (res.status === 200) return { ok: true };
         last = `${path} returned ${res.status}`;
-      } else last = 'deployment not ready yet';
+      } else last = 'the new deployment never went live (still building, or the build failed)';
     } catch (e) { last = String(e.message || e); }
     await sleep(delayMs);
   }
   return { ok: false, detail: last };
 }
 
-// Latest GitHub deployment status for a commit (Vercel posts these).
+// 'success' once `base + path` answers 200 with a body that contains `version`, else 'pending'.
+// A failed build leaves the old container serving the old version, so it reads as pending until the timeout.
+async function versionDeployed(base, path, version) {
+  const res = await fetch(`${base}${path}`, { redirect: 'manual', headers: { 'cache-control': 'no-cache' } });
+  const exact = new RegExp(`(^|[^\\d.])${version.replace(/\./g, '\\.')}($|[^\\d.])`); // 1.2.3, not 1.2.30
+  return res.status === 200 && exact.test(await res.text()) ? 'success' : 'pending';
+}
+
+// Latest GitHub deployment status for a commit (hosts like Vercel post these).
 function deployStateFor(repo, sha) {
   const deps = ghJson([`repos/${repo}/deployments?sha=${sha}&per_page=10`]) || [];
   let pending = true;
@@ -397,7 +408,9 @@ async function release() {
 
   // 4. Smoke test; roll back on failure. No prod_url = no smoke test.
   const smoke = s.prodUrl
-    ? await smokeTest(s.prodUrl, async () => deployStateFor(repo, mergeSha), { path: s.smokePath })
+    ? await smokeTest(s.prodUrl,
+      s.versionPath ? () => versionDeployed(s.prodUrl, s.versionPath, version) : async () => deployStateFor(repo, mergeSha),
+      { path: s.smokePath, tries: Math.ceil((s.deployTimeoutMinutes * 60000) / 15000) })
     : (console.log('auto_release.prod_url not set — skipping the smoke test.'), { ok: true });
   if (!smoke.ok) {
     // A git revert of the release merge is NOT a rollback: dev's commits stay ancestors of the release branch,
@@ -505,4 +518,4 @@ async function main(mode) {
 
 if (require.main === module) Promise.resolve(main(process.argv[2])).catch((e) => { console.error(e); process.exit(1); });
 
-module.exports = { notifyFailure, settings, parseNoteGroups, writeNotes, deployStateFor, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, hash };
+module.exports = { notifyFailure, settings, parseNoteGroups, writeNotes, deployStateFor, versionDeployed, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, hash };
