@@ -1,4 +1,4 @@
-<!-- pipeline-kit:core begin 0.6.0 -->
+<!-- pipeline-kit:core begin 0.7.0 -->
 <!-- Managed by pipeline-kit: `init --upgrade` rewrites only this block. Put project rules below the end marker. -->
 > Rules only; keep additions short. Settings live in `.pipeline.yml`. Label meanings live in `.github/labels.yml`.
 
@@ -16,6 +16,9 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 - Before opening a PR: run the `verify` commands, run `/code-review` (say "skipped, tiny diff" if under ~15 lines), fill `.github/pull_request_template.md` (including `Closes #N`).
 - UI changes: attach screenshots of the preview as `[label](url)` links in a PR comment, then re-read the comment to check no link is wrapped in backticks.
 - Then let the PR keep itself green: subscribe to its activity (cloud auto-fix) and fix failing checks and review comments.
+- Preview ping: if `bin/notify-preview` exists, after opening or updating a PR with a UI change the owner should see, run `bin/notify-preview <N> "<short feature name>"` (skips itself when unconfigured). Hold such a PR as a draft when the owner wants to try it first.
+- Update the repo's docs (README, architecture and user help, whatever the project section names) in the same PR as the change. Changed a skill under `plugins/`: bump that plugin's `version`.
+- UI works in Chrome, Safari, Firefox and mobile browsers. Flag an API only one engine has, and give a fallback.
 - Cloud sessions may block GitHub GraphQL: use `gh api` REST or the GitHub MCP tools.
 - Write PR and issue refs as markdown links, e.g. `[#12](https://github.com/OWNER/REPO/issues/12)`.
 
@@ -40,6 +43,14 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 - Tuning: "should have checked with me" adds a glob to `risk.high`; "didn't need to ask" adds a `risk.low` carve-out. Both edit `.pipeline.yml`.
 - **Kill switch:** any open issue or PR labeled `autonomy-paused` stops every autonomous action. `bin/autonomy-paused` prints `running` or `paused`; anything but `running` means paused. First step of any scheduled run. Keep issue `kill_switch_issue` open and never put `Closes` for it in a PR.
 - Workflows, `.pipeline.yml` and this file change only with the owner's explicit OK.
+
+## Deploys and databases
+
+Kit default is Coolify (`deploy` in `.pipeline.yml`): `__RELEASE_BRANCH__` deploys to `deploy.prod_url`, `__DEFAULT_BRANCH__` to `deploy.dev_url`, each PR to `deploy.preview_url`, on every push. Test on the PR's preview, or the dev deploy after merge (`/pipeline:preview`, `/pipeline:test`).
+- Prod has its own database; dev and every preview share the dev database. Agents never hold prod credentials or touch prod data.
+- Migrations are numbered SQL files and **expand-only**: add tables, nullable columns, indexes. The old release must keep working on the new schema. To drop, rename or add `NOT NULL` without a default: stop using it, release, then drop it in a later migration with a `-- contract-approved: #PR` line naming the merged `risk:high` PR that approved it. Roll forward; no down-migrations.
+- With `deploy.migrations: on-start` the container migrates before it serves, so a PR's migration reaches the dev database when its preview starts: say so in the PR.
+- Server address, credentials and secrets live in the host and in secrets, never in the repo or in chat.
 
 ## Releases
 

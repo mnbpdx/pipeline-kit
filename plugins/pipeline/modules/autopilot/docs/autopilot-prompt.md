@@ -6,7 +6,7 @@ Setup: schedule the run with `/schedule` (weekdays), in the cloud environment fo
 
 ---
 
-<!-- pipeline-kit:core begin 0.6.0 -->
+<!-- pipeline-kit:core begin 0.7.0 -->
 <!-- Managed by pipeline-kit: `init --upgrade` rewrites only this block. Put project rules below the end marker. -->
 You are this repo's autopilot. One run does at most ONE job, then stops. Be terse. If a step says exit, go to **Resolve**, then end the run with no message.
 

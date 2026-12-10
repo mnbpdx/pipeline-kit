@@ -1,6 +1,6 @@
 {
   "name": "pipeline",
-  "version": "0.6.0",
-  "description": "Sets up the issue-to-release pipeline in a repo: init, --check, --upgrade. Configured by .pipeline.yml.",
+  "version": "0.7.0",
+  "description": "Coolify-first issue-to-release pipeline: init (--check, --upgrade) plus test, preview, improve, release, manual and remember skills. Configured by .pipeline.yml.",
   "author": { "name": "mnbpdx" }
 }

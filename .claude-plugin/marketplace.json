@@ -8,7 +8,7 @@
     {
       "name": "pipeline",
       "source": "./plugins/pipeline",
-      "description": "Repo setup for the pipeline (init, --check, --upgrade)"
+      "description": "Pipeline setup (init) and day-to-day skills: test, preview, improve, release, manual, remember"
     }
   ]
 }

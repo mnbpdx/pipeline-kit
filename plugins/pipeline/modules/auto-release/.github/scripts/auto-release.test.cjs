@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { settings, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, parseNoteGroups, writeNotes } = require('./auto-release.cjs');
+const { settings, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, versionDeployed, parseNoteGroups, writeNotes } = require('./auto-release.cjs');
 const { withDefaults } = require('./pipeline-config.cjs');
 const PT = 'America/Los_Angeles';
 
@@ -103,6 +103,29 @@ test('smokeTest waits for a successful deployment, then needs the smoke path to 
     globalThis.fetch = async () => ({ status: 500 });
     assert.equal((await smokeTest('https://x', async () => 'success', { tries: 2, delayMs: 1 })).ok, false);
   } finally { globalThis.fetch = real; }
+});
+
+test('versionDeployed is success only once the path serves 200 with the new version (hosts with no deployment statuses)', async () => {
+  const real = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ status: 200, text: async () => '{"version":"1.2.2"}' });
+    assert.equal(await versionDeployed('https://x', '/version.json', '1.2.3'), 'pending');
+    globalThis.fetch = async () => ({ status: 200, text: async () => '{"version":"1.2.3"}' });
+    assert.equal(await versionDeployed('https://x', '/version.json', '1.2.3'), 'success');
+    globalThis.fetch = async () => ({ status: 200, text: async () => '{"version":"1.2.30"}' });
+    assert.equal(await versionDeployed('https://x', '/version.json', '1.2.3'), 'pending');
+    globalThis.fetch = async () => ({ status: 200, text: async () => '1.2.3\n' });
+    assert.equal(await versionDeployed('https://x', '/version', '1.2.3'), 'success');
+    globalThis.fetch = async () => ({ status: 502, text: async () => '1.2.3' });
+    assert.equal(await versionDeployed('https://x', '/version.json', '1.2.3'), 'pending');
+  } finally { globalThis.fetch = real; }
+});
+
+test('settings fall back to the deploy block for the prod URL, health and version paths', () => {
+  const s = settings(withDefaults({ deploy: { prod_url: 'https://app.example.com', health_path: '/login', version_path: '/version.json' } }));
+  assert.deepEqual([s.prodUrl, s.smokePath, s.versionPath, s.deployTimeoutMinutes], ['https://app.example.com', '/login', '/version.json', 20]);
+  const o = settings(withDefaults({ deploy: { prod_url: 'https://a' }, auto_release: { prod_url: 'https://b', smoke_path: '/ok' } }));
+  assert.deepEqual([o.prodUrl, o.smokePath, o.versionPath], ['https://b', '/ok', '']);
 });
 
 test('contract-approved lets an intentional drop through only when the PR is accepted', () => {

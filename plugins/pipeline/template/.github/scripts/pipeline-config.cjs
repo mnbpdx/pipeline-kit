@@ -62,6 +62,7 @@ const DEFAULTS = {
   release: {},
   after_merge: {},
   auto_release: {},
+  deploy: {},
 };
 
 function withDefaults(cfg) {
@@ -70,6 +71,7 @@ function withDefaults(cfg) {
     risk: { ...DEFAULTS.risk, ...(cfg.risk || {}) },
     verify: { ...(cfg.verify || {}) }, release: { ...(cfg.release || {}) },
     after_merge: { ...(cfg.after_merge || {}) }, auto_release: { ...(cfg.auto_release || {}) },
+    deploy: { ...(cfg.deploy || {}) },
   };
 }
 
