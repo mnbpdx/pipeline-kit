@@ -177,7 +177,12 @@ export async function fileFeedback({ payload, userKey, reporter, db, baseUrl, en
   } catch {
     return res(502, { error: "send_failed", id });
   }
-  await db.query("update feedback set issue_number = $2, issue_url = $3 where id = $1", [id, issue.number, issue.html_url]);
+  // The issue exists now: a failed bookkeeping write must not make the reporter retry and file it twice.
+  try {
+    await db.query("update feedback set issue_number = $2, issue_url = $3 where id = $1", [id, issue.number, issue.html_url]);
+  } catch (err) {
+    console.error(`feedback: issue #${issue.number} filed but row ${id} not updated`, err);
+  }
   return res(200, { ok: true, url: issue.html_url, screenshotsFailed: sent - urls.length });
 }
 

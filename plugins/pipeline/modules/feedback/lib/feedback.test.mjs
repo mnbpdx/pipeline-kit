@@ -134,3 +134,11 @@ test("serves a screenshot only with a valid signature", async () => {
   assert.equal((await serveScreenshot({ id: ID, n: "2", sig: sign(ID, 2, "s"), db, env })).status, 404);
   assert.equal((await serveScreenshot({ id: "x'; drop", n: "1", sig: "s", db, env })).status, 404);
 });
+
+test("issue filed but the row update fails: still 200", async () => {
+  const db = fakeDb();
+  const q = db.query;
+  db.query = async (sql, p) => { if (sql.startsWith("update")) throw new Error("pool timeout"); return q(sql, p); };
+  const err = console.error; console.error = () => {};
+  try { assert.equal((await run({ db })).status, 200); } finally { console.error = err; }
+});
