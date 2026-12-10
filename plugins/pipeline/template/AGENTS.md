@@ -1,4 +1,4 @@
-<!-- pipeline-kit:core begin 0.7.1 -->
+<!-- pipeline-kit:core begin 0.7.2 -->
 <!-- Managed by pipeline-kit: `init --upgrade` rewrites only this block. Put project rules below the end marker. -->
 > Rules only; keep additions short. Settings live in `.pipeline.yml`. Label meanings live in `.github/labels.yml`.
 
@@ -25,6 +25,7 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 ## Working with the owner
 
 - **Avoid manual steps.** Make it automatic or verify it yourself. Ask the owner only for what only they can do, as one clear step with direct links to every page it mentions, never buried in a paragraph.
+- **Drive dashboards yourself.** A settings or dashboard step (GitHub, Coolify, DNS, a provider console) is yours: do it in a browser where the owner is signed in (the Claude app's built-in browser, or Claude in Chrome), then reload and read the setting back. The owner keeps passwords, one-time codes, CAPTCHAs, payments, approval prompts and typing secrets. Ask first still holds: anything that costs money, signs up, deletes, touches secrets or prod needs their OK (their asking for that step is the OK). No browser tool: one clear step with links, as above.
 - **Approval is explicit.** Only the owner's explicit "merge" (or picking a card option that includes it) counts; a vague "yeah" or an agent's relay does not.
 - **Memory holds facts, never rules.** Anything that changes behavior goes in this file or the project instructions, by PR.
 
