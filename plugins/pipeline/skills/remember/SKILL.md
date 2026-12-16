@@ -8,4 +8,4 @@ description: Record a new convention or decision as one concise line in AGENTS.m
 3. **Write one terse line or bullet** in the file's style. No preamble.
 4. Show the owner the changed lines, then open a small PR into `default_branch` (an uncommitted edit dies with the container). `AGENTS.md` is `risk:high`, so the owner merges.
 
-Rules every agent must follow go in `AGENTS.md`; a rule for the Project's coordinator goes in `docs/project-instructions.md` (then re-paste). Facts and preferences that aren't rules go in project memory, never `AGENTS.md`. A rule every project should have belongs in the kit's core block: say so instead.
+Rules every agent must follow go in `AGENTS.md`; a rule for the Project's coordinator goes in `docs/project-instructions.md` (the coordinator re-pastes it into Project settings once merged). Facts and preferences that aren't rules go in project memory, never `AGENTS.md`. A rule every project should have belongs in the kit's core block: say so instead.
