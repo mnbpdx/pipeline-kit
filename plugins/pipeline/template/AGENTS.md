@@ -1,4 +1,4 @@
-<!-- pipeline-kit:core begin 0.8.0 -->
+<!-- pipeline-kit:core begin 0.8.1 -->
 <!-- Managed by pipeline-kit: `init --upgrade` rewrites only this block. Put project rules below the end marker. -->
 > Rules only; keep additions short. Settings live in `.pipeline.yml`. Label meanings live in `.github/labels.yml`.
 
