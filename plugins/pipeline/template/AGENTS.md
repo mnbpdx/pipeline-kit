@@ -1,4 +1,4 @@
-<!-- pipeline-kit:core begin 0.8.1 -->
+<!-- pipeline-kit:core begin 0.8.2 -->
 <!-- Managed by pipeline-kit: `init --upgrade` rewrites only this block. Put project rules below the end marker. -->
 > Rules only; keep additions short. Settings live in `.pipeline.yml`. Label meanings live in `.github/labels.yml`.
 
@@ -43,7 +43,7 @@ Asked "what's next" or "plan #N": pick the clearest open issue and write a plan 
 - `risk:high` waits for the owner. Agents never merge it.
 - If GitHub can't require status checks here (private repo, free plan), never merge, or ask the owner to merge, with red or missing checks.
 - Tuning: "should have checked with me" adds a glob to `risk.high`; "didn't need to ask" adds a `risk.low` carve-out. Both edit `.pipeline.yml`.
-- **Kill switch:** any open issue or PR labeled `autonomy-paused` stops every autonomous action. `bin/autonomy-paused` prints `running` or `paused`; anything but `running` means paused. First step of any scheduled run. Keep issue `kill_switch_issue` open and never put `Closes` for it in a PR.
+- **Kill switch:** any open issue or PR labeled `autonomy-paused` stops every autonomous action (scheduled runs, soak merges, autopilot picks). What an owner asks for directly still runs, including a manual workflow dispatch they asked for. `bin/autonomy-paused` prints `running` or `paused`; anything but `running` means paused. First step of any scheduled run. Keep issue `kill_switch_issue` open and never put `Closes` for it in a PR.
 - Workflows, `.pipeline.yml` and this file change only with the owner's explicit OK.
 
 ## Deploys and databases

@@ -1,7 +1,7 @@
 name: Auto-release
 
 # OPTIONAL module (modules/auto-release in the kit). Hands-off releases: on schedule it checks the
-# release gates (kill switch, __DEFAULT_BRANCH__ ahead of __RELEASE_BRANCH__, verify commands on the
+# release gates (kill switch, which pauses scheduled runs only, __DEFAULT_BRANCH__ ahead of __RELEASE_BRANCH__, verify commands on the
 # __DEFAULT_BRANCH__ head). Refusals update the single "Auto-release status" issue (label `human`).
 # It only releases for real when repo variable RELEASE_ENABLED=true (on the weekday set by
 # auto_release.day, or on a manual run with the "release" box ticked; unticked = dry run): migrations, version-bump PR, __DEFAULT_BRANCH__ -> __RELEASE_BRANCH__,

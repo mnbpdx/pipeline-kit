@@ -1,5 +1,5 @@
-### Improved
-- **The coordinator pastes instruction changes itself.** The project instructions' core block used to say "then I paste them in", so coordinators waited for the owner. It now says that once a change to `docs/project-instructions.md` merges, the coordinator pastes the new text into Project settings itself and never asks the owner to. `init` and `remember` say the same.
+### Fixed
+- **The kill switch no longer blocks what the owner asks for.** `autonomy-paused` stopped a manual Auto-release dispatch, though the project instructions say "what I ask for directly still goes". Now a manual Auto-release or Kit upgrade dispatch runs while paused (the release report notes the switch is on); scheduled runs still stop. Soak merge stays paused even when run by hand, since it picks PRs on its own.
 
 ### Upgrading
-- `init --upgrade` (or the kit-upgrade PR) rewrites the core blocks. The project instructions' core block changed: bump the project's instructions Version line; once the PR merges, the coordinator pastes the new text into Project settings itself.
+- `init --upgrade` (or the kit-upgrade PR) rewrites the AGENTS.md core block. Copy `auto-release.cjs` and its test (auto-release module), and `kit-upgrade.yml`, from the template; the soak-merge and auto-release workflow changes are comments only.
