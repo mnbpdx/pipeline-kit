@@ -28,7 +28,7 @@ Afterwards `--check` verifies and `--upgrade` follows a new tag (core blocks via
 
 ## Guardrails
 
-Risk only escalates and is read from the base branch, so a PR can't loosen its own rules. Draft = hold, close = cancel. One label (`autonomy-paused`) on any open issue or PR stops every autonomous action. Workflows and config change only with the owner's OK.
+Risk only escalates and is read from the base branch, so a PR can't loosen its own rules. Draft = hold, close = cancel. One label (`autonomy-paused`) on any open issue or PR stops every autonomous action; what an owner asks for directly, including a manual workflow dispatch, still runs. Workflows and config change only with the owner's OK.
 
 ## Releases and versioning
 

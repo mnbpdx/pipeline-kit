@@ -34,7 +34,8 @@ jobs:
           GH_TOKEN: ${{ secrets.PIPELINE_BOT_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          [ "$(bin/autonomy-paused || true)" = running ] || { echo "paused"; exit 0; }
+          # Kill switch pauses the weekly run; a manual dispatch is an owner's ask and goes ahead.
+          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$(bin/autonomy-paused || true)" = running ] || { echo "paused"; exit 0; }
           cur="$(tr -d '[:space:]' < PIPELINE_VERSION)"
           tag="$(gh api "repos/$KIT_REPO/releases/latest" --jq .tag_name)"; new="${tag#v}"
           if [ "$cur" = "$new" ] || [ "$(printf '%s\n%s\n' "$cur" "$new" | sort -V | tail -1)" != "$new" ]; then

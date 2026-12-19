@@ -108,12 +108,21 @@ function blockingIssues(repo, s) {
   return s.blockingIssues.filter((t) => open.some((i) => !i.pull_request && i.title === t));
 }
 
+// The kill switch pauses autonomous work only. A manual dispatch is an owner's direct ask
+// (agents dispatch a release only after an owner's go), so it runs even while paused.
+const isManualRun = (env = process.env) => env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+function pausedFor(killSwitchOn, manual) {
+  return killSwitchOn && !manual;
+}
+
 function facts(repo, s) {
-  const paused = ghJson([`repos/${repo}/issues?labels=autonomy-paused&state=open&per_page=1`]).length > 0;
+  const killSwitchOn = ghJson([`repos/${repo}/issues?labels=autonomy-paused&state=open&per_page=1`]).length > 0;
+  const paused = pausedFor(killSwitchOn, isManualRun());
   const cmp = ghJson([`repos/${repo}/compare/${s.releaseBranch}...${s.defaultBranch}`]);
   const files = cmp.files || [];
   return {
     paused,
+    killSwitchOn,
     blockers: blockingIssues(repo, s),
     aheadBy: cmp.ahead_by,
     subjects: cmp.commits.map((c) => c.commit.message.split('\n')[0]),
@@ -306,6 +315,7 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['
 const post = (repo, path, body, method = 'POST') => ghJson([`repos/${repo}/${path}`, '-X', method, '--input', '-'], JSON.stringify(body));
 
 function stillPaused(repo) {
+  if (isManualRun()) return false;
   return ghJson([`repos/${repo}/issues?labels=autonomy-paused&state=open&per_page=1`]).length > 0;
 }
 
@@ -503,6 +513,7 @@ async function main(mode) {
   const enabled = process.env.RELEASE_ENABLED === 'true';
   const go = shouldRelease({ reasons, aheadBy: f.aheadBy, due: dueNow, enabled });
   if (f.aheadBy > 0 && !reasons.length && !enabled) lines.push('', '_Dry run: set repo variable `RELEASE_ENABLED=true` to let this release for real._');
+  if (f.killSwitchOn && manual) lines.push('', '_The kill switch (`autonomy-paused`) is on, but it only pauses scheduled runs; this manual run goes ahead._');
   if (go) lines.unshift('# RELEASING FOR REAL', '');
   else if (f.aheadBy > 0 && !reasons.length) lines.unshift(`# DRY RUN: nothing will be released${manual && enabled ? ' (tick "release" to release)' : ''}`, '');
   const vi = lines.findIndex((l) => l.includes('VERDICT_PLACEHOLDER'));
@@ -518,4 +529,4 @@ async function main(mode) {
 
 if (require.main === module) Promise.resolve(main(process.argv[2])).catch((e) => { console.error(e); process.exit(1); });
 
-module.exports = { notifyFailure, settings, parseNoteGroups, writeNotes, deployStateFor, versionDeployed, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, hash };
+module.exports = { isManualRun, pausedFor, notifyFailure, settings, parseNoteGroups, writeNotes, deployStateFor, versionDeployed, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, hash };

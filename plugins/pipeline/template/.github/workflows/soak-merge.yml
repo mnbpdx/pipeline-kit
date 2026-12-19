@@ -2,7 +2,7 @@ name: Soak merge
 
 # Releases dead in-progress claims, and merges green risk:low PRs into __DEFAULT_BRANCH__ once they have soaked (soak_hours in
 # .pipeline.yml). Hold one by converting it to a draft; cancel by closing it. Any open issue
-# or PR labeled autonomy-paused stops it. No model involved; logic + tests in
+# or PR labeled autonomy-paused stops it, manual runs included (it picks PRs on its own). No model involved; logic + tests in
 # .github/scripts/soak-merge.cjs. Script and config come from the default branch, never a PR.
 # A merge made with GITHUB_TOKEN does not trigger other workflows, so after_merge in .pipeline.yml
 # can name one to dispatch (for example applying migrations). Manual run with dry_run logs verdicts only.

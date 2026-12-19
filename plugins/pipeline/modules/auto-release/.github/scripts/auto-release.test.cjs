@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { settings, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, versionDeployed, parseNoteGroups, writeNotes } = require('./auto-release.cjs');
+const { isManualRun, pausedFor, settings, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, versionDeployed, parseNoteGroups, writeNotes } = require('./auto-release.cjs');
 const { withDefaults } = require('./pipeline-config.cjs');
 const PT = 'America/Los_Angeles';
 
@@ -156,4 +156,12 @@ test('refusals: open blocking issues refuse a release, but not when there is not
   assert.deepEqual(refusals({ ...ok, blockers: [] }), []);
   assert.match(refusals({ ...ok, blockers: ['Dev migrations failed'] })[0], /Dev migrations failed/);
   assert.deepEqual(refusals({ ...ok, aheadBy: 0, blockers: ['Dev migrations failed'] }), []);
+});
+
+test('kill switch pauses scheduled runs, not manual dispatches', () => {
+  assert.equal(pausedFor(true, false), true);
+  assert.equal(pausedFor(true, true), false);
+  assert.equal(pausedFor(false, false), false);
+  assert.equal(isManualRun({ GITHUB_EVENT_NAME: 'workflow_dispatch' }), true);
+  assert.equal(isManualRun({ GITHUB_EVENT_NAME: 'schedule' }), false);
 });
