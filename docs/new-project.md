@@ -15,6 +15,7 @@ Everything a new project needs that lives outside git, in order. `/pipeline:init
 Optional modules to copy first: `modules/coolify/` (a `Dockerfile` for Next.js standalone, `scripts/migrate.mjs` that runs migrations at container start, a local Postgres `docker-compose.yml`).
 
 - [ ] **Database:** one Postgres 16 resource per project, holding two databases: `<app>` (prod, used by the superuser) and `<app>_dev`, owned by its own login role `<app>_dev` that can't connect to prod. Every non-prod environment uses that role, so a preview can't read or change prod data.
+- [ ] **Dashboard:** the Coolify dashboard URL in `deploy.dashboard_url` (init asks once; leave it out of a public repo).
 - [ ] **App resource:** this GitHub repo through the Coolify GitHub App, build pack **Dockerfile**, port 3000, health check path = `deploy.health_path`.
 - [ ] **Environments:** `main` -> `<app>.<domain>` on the prod database; `dev` -> `dev.<app>.<domain>` on the dev database. Fill `deploy.prod_url` and `deploy.dev_url` in `.pipeline.yml`.
 - [ ] **PR previews:** on, for PRs opened by repo members, URL template `pr-{{pr_id}}.<app>.<domain>`. The app's **Preview deployments** variables point at the dev database and dev secrets; a URL-like variable can be `$COOLIFY_URL` so each preview gets its own address. Fill `deploy.preview_url` as `https://pr-{n}.<app>.<domain>`.

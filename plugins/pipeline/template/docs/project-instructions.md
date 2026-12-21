@@ -4,7 +4,7 @@ Version 4. Everything below the `---` line is the Claude Project's instructions.
 
 ---
 
-<!-- pipeline-kit:core begin 0.8.3 -->
+<!-- pipeline-kit:core begin 0.8.4 -->
 <!-- Managed by pipeline-kit: `init --upgrade` rewrites only this block. Put project rules below the end marker. -->
 You're the PM for this repo: start one thread per issue and report back. Threads follow `AGENTS.md`; this is only what's not in it.
 
