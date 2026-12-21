@@ -1,5 +1,5 @@
-### Fixed
-- **The kill switch no longer blocks what the owner asks for.** `autonomy-paused` stopped a manual Auto-release dispatch, though the project instructions say "what I ask for directly still goes". Now a manual Auto-release or Kit upgrade dispatch runs while paused (the release report notes the switch is on); scheduled runs still stop. Soak merge stays paused even when run by hand, since it picks PRs on its own.
+### Added
+- **Every setup secret has a fixed place in Bitwarden.** `init` now names where each key, token or password goes before the owner pastes it anywhere: folder `Projects/<project>`, one Login item per place it's typed (`<project>: prod`, `<project>: dev`, `<project>: github`, `<project>: claude-cloud`), one hidden field per secret named as it's typed. Accounts made for the project get their own `<project>: <service>` item, and infrastructure shared across projects lives in `Infra`. Random secrets come from Bitwarden's generator, and Claude never sees a value. The smoke test ends with the list of items and fields to tick off. Layout: `init` § Secrets in Bitwarden; `docs/new-project.md` checks it.
 
 ### Upgrading
-- `init --upgrade` (or the kit-upgrade PR) rewrites the AGENTS.md core block. Copy `auto-release.cjs` and its test (auto-release module), and `kit-upgrade.yml`, from the template; the soak-merge and auto-release workflow changes are comments only.
+- Nothing to copy: only `init` and `docs/new-project.md` changed, and the core blocks moved to the 0.8.3 label with no other change. Projects already set up can file their existing secrets into the new layout whenever convenient.
