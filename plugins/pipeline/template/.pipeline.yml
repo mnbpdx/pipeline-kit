@@ -1,6 +1,6 @@
 # One config for the whole pipeline. Workflows and scripts read it.
 # Keep to simple YAML: key: value, 2-space nested maps, "- item" or [a, b] lists.
-min_pipeline_version: 0.8.3
+min_pipeline_version: 0.8.4
 
 project: my-project
 default_branch: dev        # PRs target this integration branch (the GitHub default branch)
@@ -10,10 +10,11 @@ soak_hours: 48             # how long a green risk:low PR waits before soak-merg
 # kit_pin: "0.7"           # optional: kit-upgrade.yml only offers releases on this line (0.7.x); quote it
 
 # Where the app runs. The kit is Coolify-first: Coolify deploys release_branch to prod and default_branch
-# to dev on every push, and builds a preview per PR. Server address and credentials live in Coolify and
-# in secrets, never here. See docs/new-project.md in the kit. Delete the block for a repo with no app.
+# to dev on every push, and builds a preview per PR. Credentials live in Coolify and in secrets, never
+# here. See docs/new-project.md in the kit. Delete the block for a repo with no app.
 deploy:
   target: coolify                                # coolify | other (any host; then fill only what applies)
+  dashboard_url: https://coolify.example.com     # the host's dashboard, so no step asks for it again; leave it out of a public repo
   prod_url: https://myapp.example.com
   dev_url: https://dev.myapp.example.com
   preview_url: https://pr-{n}.myapp.example.com  # Coolify's preview URL template, with {n} for the PR number

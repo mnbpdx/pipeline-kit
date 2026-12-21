@@ -1,5 +1,5 @@
 ### Added
-- **Every setup secret has a fixed place in Bitwarden.** `init` now names where each key, token or password goes before the owner pastes it anywhere: folder `Projects/<project>`, one Login item per place it's typed (`<project>: prod`, `<project>: dev`, `<project>: github`, `<project>: claude-cloud`), one hidden field per secret named as it's typed. Accounts made for the project get their own `<project>: <service>` item, and infrastructure shared across projects lives in `Infra`. Random secrets come from Bitwarden's generator, and Claude never sees a value. The smoke test ends with the list of items and fields to tick off. Layout: `init` § Secrets in Bitwarden; `docs/new-project.md` checks it.
+- **The Coolify dashboard URL is asked once.** `init` asks for it in step 0 and writes it to the new `deploy.dashboard_url` in `.pipeline.yml`; Coolify steps in `init`, `manual` and `release` read it from there instead of asking again. Leave it out of a public repo, since it points at the server's login page.
 
 ### Upgrading
-- Nothing to copy: only `init` and `docs/new-project.md` changed, and the core blocks moved to the 0.8.3 label with no other change. Projects already set up can file their existing secrets into the new layout whenever convenient.
+- Add `dashboard_url:` under `deploy` in `.pipeline.yml` (private repos). Nothing else to copy: the core blocks moved to the 0.8.4 label with no other change.
