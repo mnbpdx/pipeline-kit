@@ -51,15 +51,29 @@ function settings(cfg = load()) {
   };
 }
 
-// The hour (0-23) and short weekday in a time zone, for the "is it release time" gates.
+// The hour (0-23) in a time zone.
 function zonedHour(date, timeZone = 'UTC') {
   return Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hour12: false }).format(date)) % 24;
 }
 
-// Weekly cadence: release only on this weekday in the zone; '' = any day. Manual runs bypass.
-function isReleaseDay(date, { day = 'Mon', timezone = 'UTC' } = {}) {
+// The day (YYYY-MM-DD) a run belongs to. GitHub starts scheduled runs hours late, so a day lasts from
+// `hour` until `hour` the next day: Monday's run still counts as Monday's when it starts at 5am on Tuesday.
+function releaseSlot(date, { hour = 10, timezone = 'UTC' } = {}) {
+  const day = new Date(`${zonedDate(date, timezone)}T00:00:00Z`);
+  if (zonedHour(date, timezone) < hour) day.setUTCDate(day.getUTCDate() - 1);
+  return day.toISOString().slice(0, 10);
+}
+
+// Weekly cadence: release only in this weekday's slot; '' = any day. Manual runs bypass.
+function isReleaseDay(date, { day = 'Mon', hour = 10, timezone = 'UTC' } = {}) {
   if (!day) return true;
-  return new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' }).format(date) === day;
+  return WEEKDAYS[(new Date(releaseSlot(date, { hour, timezone })).getUTCDay() + 6) % 7] === day;
+}
+
+// Once per release day: did the release branch already move in this slot? That covers both crons, a manual
+// release, and a release that failed its smoke test (which must not be followed by another one).
+function alreadyShipped(now, lastMoved, s) {
+  return isReleaseDay(now, s) && releaseSlot(now, s) === releaseSlot(lastMoved, s);
 }
 
 function nextVersion(current, minor) {
@@ -82,10 +96,11 @@ function notesFromSubjects(subjects) {
 }
 
 // Returns the reasons to refuse; empty list means go.
-function refusals({ paused, aheadBy, ciResult, branch = 'dev', blockers = [] }) {
+function refusals({ paused, aheadBy, ciResult, branch = 'dev', blockers = [], unshipped = '' }) {
   if (paused) return ['Kill switch is on (`autonomy-paused`).'];
   if (aheadBy === 0) return []; // nothing to release is not a refusal
   const r = blockers.map((t) => `Open issue "${t}" must be resolved first.`);
+  if (unshipped) r.push(`An earlier release stopped halfway: v${unshipped} is on \`${branch}\` but never reached the release branch. Close its leftover release PR if one is open, then run Auto-release by hand with "release" ticked.`);
   if (ciResult !== 'success') r.push(`Verify commands on \`${branch}\` head did not pass (${ciResult || 'not run'}).`);
   return r;
 }
@@ -467,37 +482,51 @@ async function announce() {
   } catch { console.log('Announcement failed (the release itself succeeded).'); }
 }
 
-function readVersion(file) {
-  const text = fs.readFileSync(file, 'utf8');
-  return file.endsWith('.json') ? JSON.parse(text).version : text.trim();
+const parseVersion = (file, text) => (file.endsWith('.json') ? JSON.parse(text).version : text.trim());
+const readVersion = (file) => parseVersion(file, fs.readFileSync(file, 'utf8'));
+// null when the branch doesn't have the file yet (a project's first release).
+function versionOn(repo, file, branch) {
+  try {
+    const { content } = ghJson([`repos/${repo}/contents/${file}?ref=${branch}`]);
+    return parseVersion(file, Buffer.from(content, 'base64').toString('utf8'));
+  } catch { return null; }
 }
 
 async function main(mode) {
   if (mode === 'announce') return announce();
   const repo = process.env.GITHUB_REPOSITORY;
   const s = settings();
-  if (process.env.GITHUB_EVENT_NAME === 'schedule' && zonedHour(new Date(), s.timezone) !== s.hour) {
-    console.log(`Not ${s.hour}:00 ${s.timezone} — skipping (the other DST cron fired).`);
-    if (mode === 'pre') fs.appendFileSync(process.env.GITHUB_OUTPUT, 'needs_ci=false\n');
-    return;
+  if (mode === 'release') return release(); // `final` just said go; don't judge the time again
+  // The job can cross the slot's edge while it builds, so every step uses the time `pre` ran.
+  const now = new Date(process.env.AUTO_RELEASE_NOW || Date.now());
+  if (mode === 'pre' && process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, `AUTO_RELEASE_NOW=${now.toISOString()}\n`);
+  if (process.env.GITHUB_EVENT_NAME === 'schedule') {
+    const [head] = ghJson([`repos/${repo}/commits?sha=${s.releaseBranch}&per_page=1`]);
+    if (alreadyShipped(now, new Date(head.commit.committer.date), s)) {
+      console.log(`Skipping: \`${s.releaseBranch}\` was already updated in the ${releaseSlot(now, s)} release slot.`);
+      if (mode === 'pre') fs.appendFileSync(process.env.GITHUB_OUTPUT, 'needs_ci=false\n');
+      return;
+    }
   }
   const f = facts(repo, s);
-  if (mode === 'release') return release();
   if (mode === 'pre') {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `needs_ci=${!f.paused && f.aheadBy > 0}\n`);
     return;
   }
   const ciResult = process.env.CI_RESULT || '';
-  const reasons = refusals({ paused: f.paused, aheadBy: f.aheadBy, ciResult, branch: s.defaultBranch, blockers: f.blockers });
+  const current = readVersion(s.versionFile);
+  const manual = isManualRun();
+  // A scheduled run must not retry a half-done release: each try would merge one more version bump.
+  const shipped = manual ? current : versionOn(repo, s.versionFile, s.releaseBranch);
+  const unshipped = shipped && shipped !== current ? current : '';
+  const reasons = refusals({ paused: f.paused, aheadBy: f.aheadBy, ciResult, branch: s.defaultBranch, blockers: f.blockers, unshipped });
   // Read-only migration dry run on every run with something to release (not only release day), so a broken
   // secret or migration history shows up days early. Applies nothing.
   if (!f.paused && f.aheadBy > 0 && !reasons.length && s.migrateDryRun) {
     try { sh(s.migrateDryRun); } catch { reasons.push('The migration dry run failed (connection or migration history). Nothing was changed. Check the run log.'); }
   }
-  const current = readVersion(s.versionFile);
-  const manual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
   // A manual run is a dry run unless its "release" box was ticked (MANUAL_RELEASE=true); ticking it also bypasses the weekday rule.
-  const dueNow = manual ? process.env.MANUAL_RELEASE === 'true' : isReleaseDay(new Date(), s);
+  const dueNow = manual ? process.env.MANUAL_RELEASE === 'true' : isReleaseDay(now, s);
   const lines = [];
   if (f.aheadBy === 0) {
     lines.push(`Nothing to release: \`${s.defaultBranch}\` has no commits ahead of \`${s.releaseBranch}\`.`);
@@ -529,4 +558,4 @@ async function main(mode) {
 
 if (require.main === module) Promise.resolve(main(process.argv[2])).catch((e) => { console.error(e); process.exit(1); });
 
-module.exports = { isManualRun, pausedFor, notifyFailure, settings, parseNoteGroups, writeNotes, deployStateFor, versionDeployed, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, hash };
+module.exports = { isManualRun, pausedFor, notifyFailure, settings, parseNoteGroups, writeNotes, deployStateFor, versionDeployed, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, releaseSlot, alreadyShipped, zonedHour, nextVersion, notesFromSubjects, refusals, hash };
