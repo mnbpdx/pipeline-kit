@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isManualRun, pausedFor, settings, isReleaseDay, releaseSlot, alreadyShipped, zonedHour, nextVersion, notesFromSubjects, refusals, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, versionDeployed, parseNoteGroups, writeNotes } = require('./auto-release.cjs');
+const { isManualRun, pausedFor, settings, isReleaseDay, releaseSlot, alreadyShipped, keepFailedMarker, zonedHour, nextVersion, notesFromSubjects, refusals, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, versionDeployed, parseNoteGroups, writeNotes } = require('./auto-release.cjs');
 const { withDefaults } = require('./pipeline-config.cjs');
 const PT = 'America/Los_Angeles';
 
@@ -72,6 +72,16 @@ test('alreadyShipped: once per release day', () => {
 
 const DIR = 'db/migrations/';
 const mig = (filename, patch, status = 'added') => ({ filename, patch, status });
+
+test('a rewrite of the status issue keeps the failed-release marker', () => {
+  const failed = '<!-- reasons:a -->\n<!-- failed-slot:2026-12-28 -->\n**Release aborted.**';
+  const dryRun = keepFailedMarker(failed, '<!-- reasons:b -->\nClear.');
+  assert.match(dryRun, /<!-- failed-slot:2026-12-28 -->/);
+  assert.equal(keepFailedMarker(dryRun, 'next rewrite'), '<!-- failed-slot:2026-12-28 -->\nnext rewrite');
+  const newer = '<!-- failed-slot:2027-01-04 -->\nfailed again';
+  assert.equal(keepFailedMarker(failed, newer), newer); // the newer failure replaces the old one
+  assert.equal(keepFailedMarker(undefined, 'first body'), 'first body');
+});
 
 test('unsafeMigrations allows expand-only SQL, flags the rest', () => {
   assert.deepEqual(unsafeMigrations([mig('db/migrations/1_a.sql', '+ALTER TABLE t ADD COLUMN c text;\n+CREATE INDEX i ON t(c);'), mig('app/x.ts', '+drop table')], undefined, DIR), []);
