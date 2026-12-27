@@ -1,6 +1,6 @@
 # One config for the whole pipeline. Workflows and scripts read it.
 # Keep to simple YAML: key: value, 2-space nested maps, "- item" or [a, b] lists.
-min_pipeline_version: 0.8.4
+min_pipeline_version: 0.8.6
 
 project: my-project
 default_branch: dev        # PRs target this integration branch (the GitHub default branch)
@@ -73,7 +73,7 @@ release:
 # auto_release:
 #   product: Acme, a widget app        # named in the release-notes prompt and announcement; default: project
 #   day: Mon                           # release weekday in `timezone`; empty = any weekday
-#   hour: 10                           # local hour the scheduled run acts on (match the workflow crons)
+#   hour: 10                           # local hour the release day starts; the first run in the next 24 hours acts (match the workflow crons)
 #   timezone: America/Los_Angeles      # default UTC
 #   assignee: octocat                  # assigned to the release PRs
 #   prod_url: https://example.com      # default: deploy.prod_url. Set = smoke-test the deploy after the release merge

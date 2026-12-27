@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isManualRun, pausedFor, settings, isReleaseDay, zonedHour, nextVersion, notesFromSubjects, refusals, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, versionDeployed, parseNoteGroups, writeNotes } = require('./auto-release.cjs');
+const { isManualRun, pausedFor, settings, isReleaseDay, releaseSlot, alreadyShipped, zonedHour, nextVersion, notesFromSubjects, refusals, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, versionDeployed, parseNoteGroups, writeNotes } = require('./auto-release.cjs');
 const { withDefaults } = require('./pipeline-config.cjs');
 const PT = 'America/Los_Angeles';
 
@@ -36,6 +36,38 @@ test('isReleaseDay follows the configured weekday and zone', () => {
   assert.equal(isReleaseDay(new Date('2026-11-10T18:00:00Z'), o), false);
   assert.equal(isReleaseDay(new Date('2026-11-10T03:00:00Z'), o), true); // Mon evening PST
   assert.equal(isReleaseDay(new Date('2026-11-10T18:00:00Z'), { day: '' }), true); // any weekday
+});
+
+test('a release day runs from 10am to 10am, so late runs still count', () => {
+  const o = { day: 'Mon', hour: 10, timezone: PT };
+  const due = (iso) => isReleaseDay(new Date(iso), o);
+  assert.equal(due('2026-12-28T17:00:00Z'), false); // Mon 9am PST: the early cron, on time
+  assert.equal(due('2026-12-28T18:00:00Z'), true); // Mon 10am
+  assert.equal(due('2026-12-15T13:12:31Z'), true); // a real run: Monday's, started Tue 5:12am
+  assert.equal(due('2026-12-29T17:59:00Z'), true); // Tue 9:59am
+  assert.equal(due('2026-12-29T18:00:00Z'), false); // Tue 10am: Tuesday's own run
+  assert.equal(due('2026-07-06T17:00:00Z'), true); // Mon 10am PDT
+  assert.equal(due('2026-07-07T16:59:00Z'), true);
+  assert.equal(due('2026-07-07T17:00:00Z'), false);
+  assert.equal(releaseSlot(new Date('2027-01-01T12:00:00Z'), o), '2026-12-31'); // across a year end
+});
+
+test('a half-done release is refused, not retried', () => {
+  const [reason] = refusals({ paused: false, aheadBy: 3, ciResult: 'success', unshipped: '0.26.8' });
+  assert.match(reason, /v0\.26\.8 is on `dev`/);
+  assert.deepEqual(refusals({ paused: false, aheadBy: 3, ciResult: 'success', unshipped: '' }), []);
+});
+
+test('alreadyShipped: once per release day', () => {
+  const o = { day: 'Mon', hour: 10, timezone: PT };
+  const at = (date, message = 'Release v1.2.3 (#9)') => [{ commit: { message, committer: { date } } }];
+  const late = new Date('2026-12-29T13:00:00Z'); // Tue 5am PST, still Monday's slot
+  assert.equal(alreadyShipped(late, at('2026-12-28T22:00:00Z'), o), true); // released Mon 2pm
+  assert.equal(alreadyShipped(late, at('2026-12-28T17:30:00Z'), o), false); // Mon 9:30am: before the slot
+  assert.equal(alreadyShipped(late, at('2026-12-28T22:00:00Z', 'Fix login (#8)'), o), false); // a hotfix
+  assert.equal(alreadyShipped(late, [], o), false);
+  const wed = new Date('2026-12-30T20:00:00Z'); // other days still get their dry run
+  assert.equal(alreadyShipped(wed, at('2026-12-30T19:00:00Z'), o), false);
 });
 
 const DIR = 'db/migrations/';
