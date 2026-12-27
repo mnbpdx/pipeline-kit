@@ -8,7 +8,8 @@ name: Auto-release
 # smoke test, rollback on failure, tag + release, then the optional announce step. Otherwise it is a dry run.
 # Settings: `auto_release` and `release` in .pipeline.yml. Logic: .github/scripts/auto-release.cjs.
 # Needs Settings -> Actions -> "Allow GitHub Actions to create and approve pull requests".
-# Schedule: the script skips runs whose local hour is not auto_release.hour in auto_release.timezone.
+# Schedule: GitHub starts these hours late, so the first run in the 24 hours after auto_release.hour on
+# auto_release.day releases, and later ones that day skip (released already, or failed).
 # Keep two crons so both DST offsets are covered (here 10:00 America/Los_Angeles = 17:00 / 18:00 UTC).
 on:
   schedule:
