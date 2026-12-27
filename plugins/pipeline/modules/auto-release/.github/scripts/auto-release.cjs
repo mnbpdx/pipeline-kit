@@ -80,6 +80,12 @@ function alreadyShipped(now, commits, s) {
 // A release that failed after it started leaves this in the status issue, so the day's other cron doesn't retry it.
 const failedMarker = (slot) => `<!-- failed-slot:${slot} -->`;
 
+// Every run rewrites the status issue, a dry run included, so the old marker has to be carried into the new body.
+function keepFailedMarker(oldBody, newBody) {
+  const [marker] = String(oldBody || '').match(/<!-- failed-slot:[\d-]+ -->/) || [];
+  return !marker || newBody.includes('<!-- failed-slot:') ? newBody : `${marker}\n${newBody}`;
+}
+
 // The job can cross the slot's edge while it builds, so every step uses the time the `pre` step ran.
 const runTime = () => new Date(process.env.AUTO_RELEASE_NOW || Date.now());
 
@@ -161,7 +167,7 @@ function findIssue(repo) {
 function upsertIssue(repo, reasons, body) {
   const issue = findIssue(repo);
   const marker = `<!-- reasons:${hash(reasons.join('|'))} -->`;
-  const full = `${marker}\n${body}`;
+  const full = keepFailedMarker(issue && issue.body, `${marker}\n${body}`);
   if (reasons.length) {
     if (!issue) {
       ghJson([`repos/${repo}/issues`, '-X', 'POST', '--input', '-'], JSON.stringify({ title: ISSUE_TITLE, body: full, labels: ['human'] }));
@@ -174,7 +180,7 @@ function upsertIssue(repo, reasons, body) {
       ghJson([`repos/${repo}/issues/${issue.number}/comments`, '-X', 'POST', '--input', '-'], JSON.stringify({ body: `Still not releasing:\n\n${reasons.map((x) => `- ${x}`).join('\n')}` }));
     }
   } else if (issue) {
-    ghJson([`repos/${repo}/issues/${issue.number}`, '-X', 'PATCH', '--input', '-'], JSON.stringify({ body: `${marker}\nClear as of ${new Date().toISOString()}.` }));
+    ghJson([`repos/${repo}/issues/${issue.number}`, '-X', 'PATCH', '--input', '-'], JSON.stringify({ body: keepFailedMarker(issue.body, `${marker}\nClear as of ${new Date().toISOString()}.`) }));
     try { gh([`repos/${repo}/issues/${issue.number}/labels/human`, '-X', 'DELETE']); } catch { /* label already gone */ }
   }
 }
@@ -570,4 +576,4 @@ async function main(mode) {
 
 if (require.main === module) Promise.resolve(main(process.argv[2])).catch((e) => { console.error(e); process.exit(1); });
 
-module.exports = { isManualRun, pausedFor, notifyFailure, settings, parseNoteGroups, writeNotes, deployStateFor, versionDeployed, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, releaseSlot, alreadyShipped, zonedHour, nextVersion, notesFromSubjects, refusals, hash };
+module.exports = { isManualRun, pausedFor, notifyFailure, settings, parseNoteGroups, writeNotes, deployStateFor, versionDeployed, unsafeMigrations, approvalOf, noteGroups, withVersion, shouldRelease, notesMarkdown, smokeTest, isReleaseDay, releaseSlot, alreadyShipped, keepFailedMarker, zonedHour, nextVersion, notesFromSubjects, refusals, hash };

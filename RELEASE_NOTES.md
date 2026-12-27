@@ -1,7 +1,10 @@
+### Added
+- **The Coolify dashboard URL is asked once.** `init` asks for it in step 0 and writes it to the new `deploy.dashboard_url` in `.pipeline.yml`; Coolify steps in `init`, `manual` and `release` read it from there instead of asking again. Leave it out of a public repo, since it points at the server's login page.
+
 ### Fixed
-- **Auto-release ships even when GitHub starts it hours late.** It used to skip any scheduled run that didn't start in the exact hour set by `auto_release.hour`, so late runs never released. Now a release day lasts 24 hours from that hour, the first run in it releases, and later ones that day skip.
-- **A release that stopped halfway isn't retried on its own.** After a failed release, that day's later scheduled runs skip. And if the version bump reached the default branch but not the release branch, scheduled runs refuse and say how to finish, instead of bumping the version again. A manual run with "release" ticked still works.
+- **A manual dry run no longer makes a failed release retry.** It rewrote the status issue and dropped the note that today's release had failed, so the second cron could try again. The note now survives any later run.
 
 ### Upgrading
-- With the auto-release module: copy `auto-release.cjs`, `auto-release.test.cjs` and the schedule comment in `auto-release.yml`. No settings change. Late runs on other days now do their full dry run instead of skipping, which uses more Actions minutes.
-- Core blocks moved to the 0.8.5 label with no other change.
+- Add `dashboard_url:` under `deploy` in `.pipeline.yml` (private repos).
+- With the auto-release module: copy `auto-release.cjs` and `auto-release.test.cjs`.
+- Core blocks moved to the 0.8.6 label with no other change.
