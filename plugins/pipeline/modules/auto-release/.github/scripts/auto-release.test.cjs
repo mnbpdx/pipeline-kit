@@ -60,12 +60,14 @@ test('a half-done release is refused, not retried', () => {
 
 test('alreadyShipped: once per release day', () => {
   const o = { day: 'Mon', hour: 10, timezone: PT };
+  const at = (date, message = 'Release v1.2.3 (#9)') => [{ commit: { message, committer: { date } } }];
   const late = new Date('2026-12-29T13:00:00Z'); // Tue 5am PST, still Monday's slot
-  assert.equal(alreadyShipped(late, new Date('2026-12-28T22:00:00Z'), o), true); // released Mon 2pm
-  assert.equal(alreadyShipped(late, new Date('2026-12-28T17:30:00Z'), o), false); // Mon 9:30am: before the slot
-  assert.equal(alreadyShipped(late, new Date('2026-12-21T22:00:00Z'), o), false); // last Monday
+  assert.equal(alreadyShipped(late, at('2026-12-28T22:00:00Z'), o), true); // released Mon 2pm
+  assert.equal(alreadyShipped(late, at('2026-12-28T17:30:00Z'), o), false); // Mon 9:30am: before the slot
+  assert.equal(alreadyShipped(late, at('2026-12-28T22:00:00Z', 'Fix login (#8)'), o), false); // a hotfix
+  assert.equal(alreadyShipped(late, [], o), false);
   const wed = new Date('2026-12-30T20:00:00Z'); // other days still get their dry run
-  assert.equal(alreadyShipped(wed, new Date('2026-12-30T19:00:00Z'), o), false);
+  assert.equal(alreadyShipped(wed, at('2026-12-30T19:00:00Z'), o), false);
 });
 
 const DIR = 'db/migrations/';

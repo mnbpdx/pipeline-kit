@@ -70,11 +70,18 @@ function isReleaseDay(date, { day = 'Mon', hour = 10, timezone = 'UTC' } = {}) {
   return WEEKDAYS[(new Date(releaseSlot(date, { hour, timezone })).getUTCDay() + 6) % 7] === day;
 }
 
-// Once per release day: did the release branch already move in this slot? That covers both crons, a manual
-// release, and a release that failed its smoke test (which must not be followed by another one).
-function alreadyShipped(now, lastMoved, s) {
-  return isReleaseDay(now, s) && releaseSlot(now, s) === releaseSlot(lastMoved, s);
+// Once per release day: did a release reach the release branch in this slot? That covers both crons, a manual
+// release, and a release that failed its smoke test. Other commits (a hotfix) don't count.
+function alreadyShipped(now, commits, s) {
+  return isReleaseDay(now, s) && commits.some((c) => /^Release v/.test(c.commit.message)
+    && releaseSlot(new Date(c.commit.committer.date), s) === releaseSlot(now, s));
 }
+
+// A release that failed after it started leaves this in the status issue, so the day's other cron doesn't retry it.
+const failedMarker = (slot) => `<!-- failed-slot:${slot} -->`;
+
+// The job can cross the slot's edge while it builds, so every step uses the time the `pre` step ran.
+const runTime = () => new Date(process.env.AUTO_RELEASE_NOW || Date.now());
 
 function nextVersion(current, minor) {
   const [maj, min, pat] = current.replace(/^v/, '').split('.').map(Number);
@@ -359,7 +366,7 @@ async function release() {
   const f = facts(repo, s);
   const cmp = ghJson([`repos/${repo}/compare/${s.releaseBranch}...${s.defaultBranch}`]);
   const refuse = (reasons, heading = 'Release aborted before changing anything.') => {
-    const body = `**${heading}**\n${reasons.map((r) => `- ${r}`).join('\n')}`;
+    const body = `${failedMarker(releaseSlot(runTime(), s))}\n**${heading}**\n${reasons.map((r) => `- ${r}`).join('\n')}`;
     console.log(body);
     upsertIssue(repo, reasons, body);
     process.exitCode = 1;
@@ -489,7 +496,10 @@ function versionOn(repo, file, branch) {
   try {
     const { content } = ghJson([`repos/${repo}/contents/${file}?ref=${branch}`]);
     return parseVersion(file, Buffer.from(content, 'base64').toString('utf8'));
-  } catch { return null; }
+  } catch (e) {
+    if (/"status":\s*"404"/.test(String(e.stdout))) return null;
+    throw e; // unknown: fail closed
+  }
 }
 
 async function main(mode) {
@@ -497,13 +507,15 @@ async function main(mode) {
   const repo = process.env.GITHUB_REPOSITORY;
   const s = settings();
   if (mode === 'release') return release(); // `final` just said go; don't judge the time again
-  // The job can cross the slot's edge while it builds, so every step uses the time `pre` ran.
-  const now = new Date(process.env.AUTO_RELEASE_NOW || Date.now());
+  const now = runTime();
   if (mode === 'pre' && process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, `AUTO_RELEASE_NOW=${now.toISOString()}\n`);
   if (process.env.GITHUB_EVENT_NAME === 'schedule') {
-    const [head] = ghJson([`repos/${repo}/commits?sha=${s.releaseBranch}&per_page=1`]);
-    if (alreadyShipped(now, new Date(head.commit.committer.date), s)) {
-      console.log(`Skipping: \`${s.releaseBranch}\` was already updated in the ${releaseSlot(now, s)} release slot.`);
+    const slot = releaseSlot(now, s);
+    const since = new Date(now - 25 * 3600e3).toISOString(); // a slot is at most 25 hours (DST)
+    const recent = ghJson([`repos/${repo}/commits?sha=${s.releaseBranch}&since=${since}&per_page=100`]);
+    const failed = ((findIssue(repo) || {}).body || '').includes(failedMarker(slot));
+    if (failed || alreadyShipped(now, recent, s)) {
+      console.log(`Skipping: the ${slot} release already ${failed ? 'failed; see the status issue' : 'went out'}.`);
       if (mode === 'pre') fs.appendFileSync(process.env.GITHUB_OUTPUT, 'needs_ci=false\n');
       return;
     }
